@@ -1,5 +1,6 @@
 import { UsuarioRepository } from "../../repositories/usuario.repository";
 import { createCognitoUser, removeCognitoUser } from "../../libs/cognito";
+import { assertEmailLivre } from "./verificarEmail";
 import {
   ICreateUsuarioPayload,
   ICreateUsuarioResult,
@@ -16,14 +17,7 @@ export const createUsuarioService = async (
 ): Promise<ICreateUsuarioResult> => {
   const email = payload.email.toLowerCase();
 
-  const existing = await UsuarioRepository.findOne({ email });
-  if (existing) {
-    throw httpError(
-      STATUS_CODE.CONFLICT,
-      "EMAIL_IN_USE",
-      "Já existe um usuário com este email.",
-    );
-  }
+  await assertEmailLivre(email);
 
   const { sub: cognitoSub, temporaryPassword } = await createCognitoUser(
     email,

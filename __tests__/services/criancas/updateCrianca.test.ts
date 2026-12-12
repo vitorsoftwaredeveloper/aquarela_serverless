@@ -10,6 +10,10 @@ import { sincronizarMensalidadesNaoPagas } from "../../../src/services/mensalida
 
 jest.mock("../../../src/repositories/crianca.repository");
 jest.mock("../../../src/repositories/usuario.repository");
+jest.mock("../../../src/libs/cognito", () => ({
+  cognitoUserExists: jest.fn().mockResolvedValue(false),
+  emailEmUsoError: jest.fn(),
+}));
 jest.mock("../../../src/services/usuarios/createUsuario", () => ({
   createUsuarioService: jest.fn(),
 }));
@@ -362,6 +366,7 @@ describe("updateCriancaService", () => {
           (UsuarioRepository.findOne as jest.Mock).mockResolvedValue({
             _id: "usuario-existente",
             email: avoSemUsuario.email,
+            papel: "responsavel",
           });
 
           const resultado = await updateCriancaService(admin, "crianca-1", {
@@ -377,6 +382,41 @@ describe("updateCriancaService", () => {
             anaComUsuario,
             { ...avoSemUsuario, usuarioId: "usuario-existente" },
           ]);
+        });
+
+        it("recusa email que já pertence a um professor, sem gravar nada", async () => {
+          mockCrianca({ responsaveis: [anaComUsuario] });
+          (UsuarioRepository.findOne as jest.Mock).mockResolvedValue({
+            _id: "usuario-professor",
+            nome: "Prof. Carla",
+            email: avoSemUsuario.email,
+            papel: "professor",
+          });
+
+          await expect(
+            updateCriancaService(admin, "crianca-1", {
+              responsaveis: [anaComUsuario, avoSemUsuario],
+            }),
+          ).rejects.toMatchObject({ statusCode: 409, code: "EMAIL_IN_USE" });
+
+          expect(createUsuarioService).not.toHaveBeenCalled();
+          expect(CriancaRepository.updateOne).not.toHaveBeenCalled();
+        });
+
+        it("recusa responsável novo com o email de um já vinculado", async () => {
+          mockCrianca({ responsaveis: [anaComUsuario] });
+
+          await expect(
+            updateCriancaService(admin, "crianca-1", {
+              responsaveis: [
+                anaComUsuario,
+                { ...avoSemUsuario, email: anaComUsuario.email.toUpperCase() },
+              ],
+            }),
+          ).rejects.toMatchObject({ statusCode: 400, code: "EMAIL_DUPLICADO" });
+
+          expect(createUsuarioService).not.toHaveBeenCalled();
+          expect(CriancaRepository.updateOne).not.toHaveBeenCalled();
         });
 
         it("não cria acesso para responsável já vinculado (mesmo CPF)", async () => {

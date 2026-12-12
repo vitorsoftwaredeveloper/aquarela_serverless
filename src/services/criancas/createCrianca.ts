@@ -2,7 +2,10 @@ import { Types } from "mongoose";
 import { CriancaRepository } from "../../repositories/crianca.repository";
 import { TurmaRepository } from "../../repositories/turma.repository";
 import { gerarMensalidadesIniciaisService } from "../mensalidades/gerarMensalidadesIniciais";
-import { ensureResponsavelUsuario } from "../shared/responsavelAcesso";
+import {
+  assertResponsaveisElegiveis,
+  ensureResponsavelUsuario,
+} from "../shared/responsavelAcesso";
 import {
   sincronizarCriancasVinculadas,
   usuarioIdsVinculados,
@@ -82,6 +85,8 @@ export const createCriancaService = async (
       "Já existe uma criança cadastrada com este CPF.",
     );
   }
+
+  await assertResponsaveisElegiveis(payload.responsaveis);
 
   const fotoBytes = payload.foto ? validarFotoBase64(payload.foto) : undefined;
 

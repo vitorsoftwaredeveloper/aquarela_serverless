@@ -103,3 +103,21 @@ removeUsuario:
         path: /v1/usuarios/{id}
         authorizer:
           name: cognitoAuthorizer
+
+verificarEmail:
+  handler: src/handlers/usuarios/verificarEmail.execute
+  environment:
+    USER_POOL_ID: ${self:custom.environment.USER_POOL_ID}
+  iamRoleStatementsInherit: true
+  iamRoleStatements:
+    - Effect: Allow
+      Action:
+        - cognito-idp:AdminGetUser
+      Resource:
+        - ${self:custom.environment.COGNITO_USER_POOL_ARN}
+  events:
+    - httpApi:
+        method: POST
+        path: /v1/usuarios/verificar-email
+        authorizer:
+          name: cognitoAuthorizer

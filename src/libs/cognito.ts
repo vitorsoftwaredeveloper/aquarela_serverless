@@ -11,6 +11,7 @@ import {
   CognitoIdentityProviderClient,
 } from "@aws-sdk/client-cognito-identity-provider";
 import { randomUUID } from "crypto";
+import { httpError, STATUS_CODE } from "../utils/errors";
 
 let cognitoClient: CognitoIdentityProviderClient | null = null;
 
@@ -79,6 +80,34 @@ export const createCognitoUser = async (
     return { sub, temporaryPassword };
   } catch (error) {
     console.error("Error creating Cognito user:", error);
+    if ((error as { name?: string }).name === "UsernameExistsException") {
+      throw emailEmUsoError();
+    }
+    throw error;
+  }
+};
+
+export const emailEmUsoError = () =>
+  httpError(
+    STATUS_CODE.CONFLICT,
+    "EMAIL_IN_USE",
+    "Já existe um usuário com este email.",
+  );
+
+export const cognitoUserExists = async (email: string): Promise<boolean> => {
+  const cognito = createCognitoClient();
+  try {
+    await cognito.send(
+      new AdminGetUserCommand({
+        UserPoolId: process.env.USER_POOL_ID as string,
+        Username: email,
+      }),
+    );
+    return true;
+  } catch (error) {
+    if ((error as { name?: string }).name === "UserNotFoundException") {
+      return false;
+    }
     throw error;
   }
 };
@@ -159,14 +188,21 @@ export const updateCognitoUserEmail = async (
   newEmail: string,
 ): Promise<void> => {
   const cognito = createCognitoClient();
-  await cognito.send(
-    new AdminUpdateUserAttributesCommand({
-      UserPoolId: process.env.USER_POOL_ID as string,
-      Username: oldEmail,
-      UserAttributes: [
-        { Name: "email", Value: newEmail },
-        { Name: "email_verified", Value: "true" },
-      ],
-    }),
-  );
+  try {
+    await cognito.send(
+      new AdminUpdateUserAttributesCommand({
+        UserPoolId: process.env.USER_POOL_ID as string,
+        Username: oldEmail,
+        UserAttributes: [
+          { Name: "email", Value: newEmail },
+          { Name: "email_verified", Value: "true" },
+        ],
+      }),
+    );
+  } catch (error) {
+    if ((error as { name?: string }).name === "AliasExistsException") {
+      throw emailEmUsoError();
+    }
+    throw error;
+  }
 };

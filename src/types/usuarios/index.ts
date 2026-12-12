@@ -34,3 +34,18 @@ export interface IUpdateUsuarioPayload {
 export interface IRedefinirSenhaPayload {
   novaSenha: string;
 }
+
+export type ContextoEmail = "professor" | "usuario" | "responsavel";
+
+export type StatusEmail = "LIVRE" | "RESPONSAVEL_EXISTENTE" | "EM_USO";
+
+export interface IVerificarEmailPayload {
+  email: string;
+  contexto: ContextoEmail;
+}
+
+export interface IVerificacaoEmail {
+  status: StatusEmail;
+  papel?: Role;
+  nome?: string;
+}

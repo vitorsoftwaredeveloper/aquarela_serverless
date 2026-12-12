@@ -60,6 +60,7 @@ updateProfessor:
     - Effect: Allow
       Action:
         - cognito-idp:AdminUpdateUserAttributes
+        - cognito-idp:AdminGetUser
       Resource:
         - ${self:custom.environment.COGNITO_USER_POOL_ARN}
     - Effect: Allow

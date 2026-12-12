@@ -1,6 +1,7 @@
 import { ProfessorRepository } from "../../repositories/professor.repository";
 import { UsuarioRepository } from "../../repositories/usuario.repository";
 import { updateCognitoUserEmail } from "../../libs/cognito";
+import { assertEmailLivre } from "../usuarios/verificarEmail";
 import { IProfessor, IUpdateProfessorPayload } from "../../types/professores";
 import { IUsuario } from "../../types/usuarios";
 import { httpError, STATUS_CODE } from "../../utils/errors";
@@ -33,14 +34,7 @@ export const updateProfessorService = async (
   const emailMudou = !!novoEmail && novoEmail !== professor.email;
 
   if (emailMudou) {
-    const emailEmUso = await UsuarioRepository.findOne({ email: novoEmail });
-    if (emailEmUso) {
-      throw httpError(
-        STATUS_CODE.CONFLICT,
-        "EMAIL_IN_USE",
-        "Já existe um usuário com este email.",
-      );
-    }
+    await assertEmailLivre(novoEmail);
 
     // Cognito usa o email como username: atualiza lá e em `usuarios` antes de
     // gravar em `professores`, senão login e cadastro ficam divergentes.

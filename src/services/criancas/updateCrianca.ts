@@ -21,7 +21,11 @@ import {
   salvarFotoBase64,
   withFotoUrl,
 } from "../shared/fotoCrianca";
-import { ensureResponsavelUsuario } from "../shared/responsavelAcesso";
+import {
+  assertEmailsResponsaveisUnicos,
+  assertResponsaveisElegiveis,
+  ensureResponsavelUsuario,
+} from "../shared/responsavelAcesso";
 import {
   sincronizarCriancasVinculadas,
   usuarioIdsVinculados,
@@ -67,6 +71,13 @@ export const updateCriancaService = async (
         onlyDigits(responsavel.cpf),
         responsavel,
       ]),
+    );
+
+    assertEmailsResponsaveisUnicos(payload.responsaveis);
+    await assertResponsaveisElegiveis(
+      payload.responsaveis.filter(
+        (responsavel) => !porCpfExistente.has(onlyDigits(responsavel.cpf)),
+      ),
     );
 
     responsaveisComAcesso = [];

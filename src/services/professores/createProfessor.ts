@@ -3,6 +3,7 @@ import { db } from "../../libs/mongo";
 import { ProfessorRepository } from "../../repositories/professor.repository";
 import { UsuarioRepository } from "../../repositories/usuario.repository";
 import { createCognitoUser, removeCognitoUser } from "../../libs/cognito";
+import { assertEmailLivre } from "../usuarios/verificarEmail";
 import {
   ICreateProfessorPayload,
   IProfessorCriado,
@@ -35,14 +36,7 @@ export const createProfessorService = async (
 
   const email = payload.email.toLowerCase();
 
-  const existing = await UsuarioRepository.findOne({ email });
-  if (existing) {
-    throw httpError(
-      STATUS_CODE.CONFLICT,
-      "EMAIL_IN_USE",
-      "Já existe um usuário com este email.",
-    );
-  }
+  await assertEmailLivre(email);
 
   // Valida a foto ANTES de criar o usuário no Cognito — evita provisionar uma
   // conta que seria descartada em seguida por um upload inválido.

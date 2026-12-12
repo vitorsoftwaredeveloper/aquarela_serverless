@@ -110,6 +110,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 | PUT | `/usuarios/{id}` | admin | Atualizar dados/papel |
 | PUT | `/usuarios/{id}/senha` | admin | Redefinir a senha de qualquer usuário |
 | DELETE | `/usuarios/{id}` | admin | Remover usuário **em definitivo** (hard delete: apaga do banco + `AdminDeleteUser` no Cognito) |
+| POST | `/usuarios/verificar-email` | admin | Disponibilidade de um e-mail antes do cadastro (`LIVRE`/`RESPONSAVEL_EXISTENTE`/`EM_USO`) |
 | GET | `/me` | todos | Dados do usuário logado + papel |
 
 > **`GET /me` (papel `professor`) inclui `professorId`, resolvido sob demanda.** O schema `usuarios.professorId` nunca é gravado na criação — o backend resolve `professores._id` a partir de `usuarioId` a cada chamada (`getMeService`) e injeta como `professorId` na resposta. Sem essa resolução o campo vem `undefined` e a tela Perfil do professor não mostra o card "Meus dados".
@@ -122,6 +123,13 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 >
 > **`PUT /usuarios/{id}/senha` — admin redefine a senha de qualquer usuário.** Body: `{ novaSenha }` (mín. 8 caracteres; o Cognito aplica a política de senha real do User Pool e responde `422 SENHA_INVALIDA` se não atender). Chama `AdminSetUserPassword` com `Permanent: false` — mesmo modelo do `POST /usuarios`: o admin comunica a nova senha ao usuário, que é obrigado a trocá-la no próximo login (challenge `NEW_PASSWORD`). **`204` sem corpo**; a senha não é persistida nem retornada. `404` se o usuário não existir no banco.
 >
+> **E-mail é a identidade única do sistema** (username do Cognito + índice único em `usuarios.email`, um papel por usuário). Toda gravação valida com `verificarEmailService` (`src/services/usuarios/verificarEmail.ts`), que olha o banco **e** o Cognito (`AdminGetUser`), pegando conta órfã só no Cognito:
+>
+> - `POST /usuarios`, `POST /professores` e troca de e-mail em `PUT /professores/{id}`: qualquer uso existente → `409 EMAIL_IN_USE`. `UsernameExistsException`/`AliasExistsException` do Cognito também viram `409 EMAIL_IN_USE` (cadastro simultâneo).
+> - Responsáveis em `POST /criancas` e responsáveis **novos** em `PUT /criancas/{id}`: e-mail de responsável já cadastrado → vincula (irmãos); e-mail de admin/professor → `409 EMAIL_IN_USE` com `details.email`, **antes** de criar qualquer acesso. Mesmo e-mail em dois responsáveis da mesma criança → `400 EMAIL_DUPLICADO` com `details.email`. Antes de 12/12/2026 o reuso por e-mail não olhava o papel e ligava o responsável à conta do professor sem avisar.
+>
+> **`POST /usuarios/verificar-email`** — body `{ email, contexto }` (`contexto` ∈ `professor|usuario|responsavel`, e-mail no corpo para não ir a log de URL). Resposta `{ status, papel?, nome? }`: `LIVRE`; `RESPONSAVEL_EXISTENTE` (só com `contexto: "responsavel"` e conta de responsável — o cadastro segue e vincula); `EM_USO` (qualquer outro caso; sem `papel` quando a conta só existe no Cognito). O front usa para avisar no campo enquanto o admin digita; a regra de verdade é a validação nas gravações acima.
+
 > `DELETE /usuarios/{id}` é **hard delete** (apaga banco + Cognito, irreversível). Bloqueado com `409 USUARIO_COM_VINCULOS` se o usuário for responsável por alguma criança, ou professor com turma vinculada. Em cadeia também apaga os `dispositivos` (tokens FCM) vinculados ao `usuarioId` — senão o registro fica órfão e o motor de notificação (`enviarNotificacao.ts`) tentaria enviar push pra um usuário que não existe mais.
 
 ### Professores (CRUD completo)
@@ -254,7 +262,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 >
 > **Valor personalizado (acordo fechado) vs. plano fixo:** `financeiro.valorMensalidade` é sempre obrigatório e é sempre o valor que o admin digitou — o backend não recalcula a partir de `planoId`/`configPrecos` em nenhum momento (`createCriancaService`/`updateCriancaService` gravam `payload.financeiro` como veio). `planoId` é **opcional** e só guarda a referência de qual plano fixo (`GET /config/precos/planos`) foi usado de base, quando foi usado. Omitir `planoId` representa um valor negociado direto com os responsáveis, sem vínculo com nenhum plano — os dois nunca são mandados como se fossem consistentes entre si.
 >
-> `DELETE /criancas/{id}` é **hard delete em cadeia** (irreversível): apaga a criança + toda `AgendaDiaria`/`Mensalidade`/`Pagamento` vinculados; usuários responsáveis são desvinculados (`$pull` em `criancasVinculadas`) e, **para cada um que fica sem nenhuma criança vinculada** (`CriancaRepository.count({ "responsaveis.usuarioId": ... }) === 0`, checado depois do `$pull`), a conta também é apagada em cadeia (Cognito `AdminDeleteUser` + registro em `usuarios`) — mesmo hard delete de `DELETE /usuarios/{id}`, só que automático. Só entra nessa remoção automática **usuário com `papel: "responsavel"`**: se o e-mail do responsável já batia com uma conta `admin`/`professor` existente (reuso por e-mail em `ensureResponsavelUsuario`), essa conta nunca é apagada por aqui.
+> `DELETE /criancas/{id}` é **hard delete em cadeia** (irreversível): apaga a criança + toda `AgendaDiaria`/`Mensalidade`/`Pagamento` vinculados; usuários responsáveis são desvinculados (`$pull` em `criancasVinculadas`) e, **para cada um que fica sem nenhuma criança vinculada** (`CriancaRepository.count({ "responsaveis.usuarioId": ... }) === 0`, checado depois do `$pull`), a conta também é apagada em cadeia (Cognito `AdminDeleteUser` + registro em `usuarios`) — mesmo hard delete de `DELETE /usuarios/{id}`, só que automático. Só entra nessa remoção automática **usuário com `papel: "responsavel"`**; conta `admin`/`professor` nunca é apagada por aqui (e, desde 12/12/2026, nem pode ser usada como responsável — ver `EMAIL_IN_USE` acima).
 >
 > **Consentimento LGPD (QA-03).** `POST /criancas` exige `consentimentoLgpd:
 > boolean` no corpo (`additionalProperties:false` + `required` — sem o campo,
