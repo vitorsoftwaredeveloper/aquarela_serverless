@@ -34,12 +34,12 @@ describe("passwordResetEmail", () => {
       ...baseInput,
       nome: "  Ana Clara Souza ",
     });
-    expect(html).toContain("Oi, Ana!");
+    expect(html).toContain("Oi, Ana.");
   });
 
   it("usa cumprimento neutro sem nome", () => {
     const { html } = buildPasswordResetEmail({ ...baseInput, nome: null });
-    expect(html).toContain("Oi!");
+    expect(html).toContain("Oi. Recebemos");
   });
 
   it("escapa HTML do nome e do e-mail", () => {
@@ -57,6 +57,13 @@ describe("passwordResetEmail", () => {
     const email = buildPasswordResetEmail({ ...baseInput, nome: "Ana" });
     expect(email.subject).toBe(PASSWORD_RESET_SUBJECT);
     expect(email.html.length).toBeLessThan(20000);
+  });
+
+  it("carrega o logo público do front", () => {
+    const { html } = buildPasswordResetEmail(baseInput);
+    expect(html).toContain(
+      'src="https://app.aquarela.com/email/aquarela-logo.png"',
+    );
   });
 
   it("extrai primeiro nome", () => {

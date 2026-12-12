@@ -44,7 +44,7 @@ describe("customMessageService", () => {
     expect(result.response.emailSubject).toBe(
       "Crie uma nova senha na Aquarela Kids",
     );
-    expect(result.response.emailMessage).toContain("Oi, Ana!");
+    expect(result.response.emailMessage).toContain("Oi, Ana.");
     expect(result.response.emailMessage).toContain(
       "/redefinir-senha#u=sub-123&amp;c={####}",
     );
@@ -57,7 +57,7 @@ describe("customMessageService", () => {
       buildEvent("CustomMessage_ForgotPassword"),
     );
 
-    expect(result.response.emailMessage).toContain("Oi!");
+    expect(result.response.emailMessage).toContain("Oi. Recebemos");
   });
 
   it("segue sem nome quando o banco demora", async () => {
@@ -70,7 +70,7 @@ describe("customMessageService", () => {
     await jest.advanceTimersByTimeAsync(2500);
     const result = await pending;
 
-    expect(result.response.emailMessage).toContain("Oi!");
+    expect(result.response.emailMessage).toContain("Oi. Recebemos");
     jest.useRealTimers();
   });
 

@@ -65,7 +65,7 @@ Lambdas (handlers)
 ### Recuperação de senha ("Esqueci minha senha")
 
 - O front chama `resetPassword` do Amplify direto no Cognito (sem rota da API). O Cognito dispara o gatilho **`CustomMessage_ForgotPassword`**, servido pela Lambda `cognitoCustomMessage` (`src/handlers/auth/customMessage.ts` → `src/services/auth/customMessage.ts`).
-- O gatilho troca o e-mail padrão do Cognito pelo template "recado" (`src/services/auth/passwordResetEmail.ts`): cumprimenta pelo primeiro nome (`usuarios.nome` buscado por `cognitoSub`, com teto de 2,5s; sem nome vira "Oi!") e manda o link `${FRONTEND_URL}/redefinir-senha#u=<sub>&c=<código>`.
+- O gatilho troca o e-mail padrão do Cognito pelo template com cabeçalho da marca (`src/services/auth/passwordResetEmail.ts`, mesmo visual do cartão do login: faixa lilás com o logo servido pelo front em `${FRONTEND_URL}/email/aquarela-logo.png`): cumprimenta pelo primeiro nome (`usuarios.nome` buscado por `cognitoSub`, com teto de 2,5s; sem nome vira "Oi.") e manda o link `${FRONTEND_URL}/redefinir-senha#u=<sub>&c=<código>`.
 - **Sem e-mail na URL (LGPD):** o pool usa `UsernameAttributes: [email]` (o e-mail é atributo de login; o username interno é um UUID), então o link usa o `sub`, que o Cognito aceita como username, e tudo vai no fragmento (`#`), que não chega a log de servidor nem ao `Referer`. O front passa o `sub` como `username` no `confirmResetPassword`.
 - Outros gatilhos `CustomMessage_*` passam intactos. Sem `sub`, `email` ou `FRONTEND_URL`, o Cognito manda o e-mail padrão (com o código).
 - O código vale **1 hora** (padrão do Cognito) e o texto do e-mail promete isso.
