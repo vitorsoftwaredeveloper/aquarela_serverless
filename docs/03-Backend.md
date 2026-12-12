@@ -62,6 +62,16 @@ Lambdas (handlers)
 - Autorização de papel: middleware que lê `cognito:groups` das claims.
 - Autorização de dado (ownership): o `responsavel` só acessa recursos das crianças vinculadas a ele; o `professor` só das turmas que leciona. Validado no service via vínculos no banco.
 
+### Recuperação de senha ("Esqueci minha senha")
+
+- O front chama `resetPassword` do Amplify direto no Cognito (sem rota da API). O Cognito dispara o gatilho **`CustomMessage_ForgotPassword`**, servido pela Lambda `cognitoCustomMessage` (`src/handlers/auth/customMessage.ts` → `src/services/auth/customMessage.ts`).
+- O gatilho troca o e-mail padrão do Cognito pelo template "recado" (`src/services/auth/passwordResetEmail.ts`): cumprimenta pelo primeiro nome (`usuarios.nome` buscado por `cognitoSub`, com teto de 2,5s; sem nome vira "Oi!") e manda o link `${FRONTEND_URL}/redefinir-senha#u=<sub>&c=<código>`.
+- **Sem e-mail na URL (LGPD):** o pool usa `UsernameAttributes: [email]` (o e-mail é atributo de login; o username interno é um UUID), então o link usa o `sub`, que o Cognito aceita como username, e tudo vai no fragmento (`#`), que não chega a log de servidor nem ao `Referer`. O front passa o `sub` como `username` no `confirmResetPassword`.
+- Outros gatilhos `CustomMessage_*` passam intactos. Sem `sub`, `email` ou `FRONTEND_URL`, o Cognito manda o e-mail padrão (com o código).
+- O código vale **1 hora** (padrão do Cognito) e o texto do e-mail promete isso.
+- Usuário inexistente: `ForgotPassword` responde `UserNotFoundException` e `ConfirmForgotPassword` responde `ResourceNotFoundException` ("Username/client id combination not found."). O front trata os dois como "link vencido"/"se tiver conta, o link chega", sem revelar se o e-mail existe.
+- **Ligar o gatilho ao pool é manual** (o pool não é deste stack): Cognito → User pool → Extensions → Add Lambda trigger → Messaging → Custom message → `aquarela-serverless-<stage>-cognitoCustomMessage`. A permissão de invocação (`CognitoCustomMessageInvokePermission`) já sai no deploy. Não usar `aws cognito-idp update-user-pool` para isso: ele zera as configurações que não forem repetidas no comando.
+
 ---
 
 ## 4. Estrutura do projeto

@@ -132,9 +132,18 @@ functions:
   - ${file(src/handlers/eventos/functions.yml)}
   - ${file(src/handlers/relatorios/functions.yml)}
   - ${file(src/handlers/manutencao/functions.yml)}
+  - ${file(src/handlers/auth/functions.yml)}
 
 resources:
   Resources:
+    CognitoCustomMessageInvokePermission:
+      Type: AWS::Lambda::Permission
+      Properties:
+        Action: lambda:InvokeFunction
+        FunctionName: !GetAtt CognitoCustomMessageLambdaFunction.Arn
+        Principal: cognito-idp.amazonaws.com
+        SourceArn: ${self:custom.environment.COGNITO_USER_POOL_ARN}
+
     FotosBucket:
       Type: AWS::S3::Bucket
       Properties:

@@ -256,6 +256,11 @@ automaticamente. Antes do primeiro deploy em cada stage:
    transações), IP allowlist liberando os egress da AWS (ou VPC peering).
 4. Deploy: `npm run deploy:dev` (e `deploy:staging`/`deploy:prod` quando
    existirem esses ambientes).
+5. **Gatilho de e-mail de senha:** depois do primeiro deploy, ligar a Lambda
+   `aquarela-serverless-<stage>-cognitoCustomMessage` como gatilho *Custom
+   message* do User Pool, pelo console (Extensions → Lambda triggers). Sem
+   isso o "Esqueci minha senha" manda o e-mail padrão do Cognito, com código e
+   sem link. Detalhes em [`docs/03-Backend.md`](./docs/03-Backend.md) §3.
 
 Ver INF-02/INF-05/INF-11 em [`docs/06-Backlog.md`](./docs/06-Backlog.md) para o detalhamento desses passos como tarefas de backlog.
 

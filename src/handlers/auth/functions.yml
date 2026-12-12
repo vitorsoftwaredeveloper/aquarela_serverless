@@ -1,0 +1,5 @@
+cognitoCustomMessage:
+  handler: src/handlers/auth/customMessage.execute
+  timeout: 5
+  environment:
+    FRONTEND_URL: ${self:custom.environment.FRONTEND_URL}
