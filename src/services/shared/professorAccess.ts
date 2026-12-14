@@ -1,3 +1,4 @@
+import { isGestao } from "../../types/auth";
 import { IProfessor } from "../../types/professores";
 import { IUsuario } from "../../types/usuarios";
 import { httpError, STATUS_CODE } from "../../utils/errors";
@@ -22,7 +23,7 @@ export const assertPodeEditarProfessor = (
   professor: IProfessor,
   payload: Partial<Record<(typeof CAMPOS_EXCLUSIVOS_ADMIN)[number], unknown>>,
 ): void => {
-  if (requester.papel === "admin") return;
+  if (isGestao(requester.papel)) return;
 
   if (!isDonoDoProfessor(professor, requester)) {
     throw httpError(

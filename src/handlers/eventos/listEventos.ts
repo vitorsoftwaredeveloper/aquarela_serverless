@@ -8,6 +8,7 @@ import { sendSuccessResponse } from "../../utils/http";
 export const execute = withErrorHandling(
   requireRole(
     "admin",
+    "coordenacao",
     "professor",
     "responsavel",
   )(async (event, auth): Promise<APIGatewayProxyResult> => {

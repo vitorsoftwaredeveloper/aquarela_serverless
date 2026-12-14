@@ -1,3 +1,4 @@
+import { isGestao } from "../../types/auth";
 import { MensagemRepository } from "../../repositories/mensagem.repository";
 import { IMensagem } from "../../types/mensagens";
 import { IUsuario } from "../../types/usuarios";
@@ -21,7 +22,7 @@ export const removeMensagemService = async (
   }
 
   if (
-    requester.papel !== "admin" &&
+    !isGestao(requester.papel) &&
     String(mensagem.autorId) !== String(requester._id)
   ) {
     throw httpError(

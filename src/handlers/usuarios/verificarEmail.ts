@@ -7,7 +7,7 @@ import { verificarEmailService } from "../../services/usuarios/verificarEmail";
 import { sendSuccessResponse } from "../../utils/http";
 
 export const execute = withErrorHandling(
-  requireRole("admin")(async (event): Promise<APIGatewayProxyResult> => {
+  requireRole("admin", "coordenacao", "coordenacao")(async (event): Promise<APIGatewayProxyResult> => {
     const payload = validateBody(
       verificarEmailSchema,
       parseRequestBody(event.body),

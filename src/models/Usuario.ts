@@ -16,7 +16,7 @@ export const UsuarioSchema = new Schema(
     },
     papel: {
       type: String,
-      enum: ["admin", "professor", "responsavel"],
+      enum: ["admin", "coordenacao", "professor", "responsavel"],
       required: true,
     },
     telefone: { type: String, trim: true },

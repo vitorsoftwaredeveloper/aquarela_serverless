@@ -8,7 +8,7 @@ import { sendSuccessResponse } from "../../utils/http";
 import { STATUS_CODE } from "../../utils/errors";
 
 export const execute = withErrorHandling(
-  requireRole("admin")(async (event): Promise<APIGatewayProxyResult> => {
+  requireRole("admin", "coordenacao", "coordenacao")(async (event): Promise<APIGatewayProxyResult> => {
     const payload = validateBody(
       createTurmaSchema,
       parseRequestBody(event.body),

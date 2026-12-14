@@ -1,3 +1,4 @@
+import { isGestao } from "../../types/auth";
 import { TurmaRepository } from "../../repositories/turma.repository";
 import { IEvento } from "../../types/eventos";
 import { IUsuario } from "../../types/usuarios";
@@ -32,7 +33,7 @@ export const assertPodeGerenciarEvento = async (
   requester: IUsuario,
   evento: IEvento,
 ): Promise<void> => {
-  if (requester.papel === "admin") return;
+  if (isGestao(requester.papel)) return;
 
   if (requester.papel !== "professor") {
     throw httpError(

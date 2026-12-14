@@ -39,7 +39,7 @@ Perfil de app espelhando o Cognito.
 {
   _id, cognitoSub: string (idx, unique),
   nome, email (idx, unique),
-  papel: "admin" | "professor" | "responsavel",
+  papel: "admin" | "coordenacao" | "professor" | "responsavel",
   telefone?,
   professorId?: ObjectId,        // se papel=professor
   criancasVinculadas?: [ObjectId],// se papel=responsavel (atalho de leitura)

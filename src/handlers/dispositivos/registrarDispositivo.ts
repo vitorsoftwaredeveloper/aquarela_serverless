@@ -11,6 +11,7 @@ import { STATUS_CODE } from "../../utils/errors";
 export const execute = withErrorHandling(
   requireRole(
     "admin",
+    "coordenacao",
     "professor",
     "responsavel",
   )(async (event, auth): Promise<APIGatewayProxyResult> => {

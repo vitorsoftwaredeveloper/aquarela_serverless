@@ -57,7 +57,8 @@ Lambdas (handlers)
 
 ## 3. Autenticação e autorização
 
-- **Cognito User Pool** com grupos `admin`, `professor`, `responsavel`.
+- **Cognito User Pool** com grupos `admin`, `coordenacao`, `professor`, `responsavel`.
+- **`coordenacao`** = admin sem financeiro. Toda rota marcada `admin` nesta tabela também aceita `coordenacao`, **exceto**: `/financeiro/*`, `/despesas`, `/mensalidades`, `POST /pagamentos/manual`, `/financeiro/relatorio-anual`, `GET`/`PUT /config/precos` e `/usuarios` (menos `GET /usuarios/me` e `POST /usuarios/verificar-email`, usados pelos cadastros de criança e professor). No cadastro da criança, `financeiro` (plano/valor/vencimento) é editável pela coordenação — o que ela não vê são totais, despesas, inadimplência e pagamentos. Gestão de usuários fica só com o admin para a coordenação não se promover a admin. Nos services, `isGestao(papel)` (`src/types/auth`) substitui `papel === "admin"`. Matriz travada por teste em `__tests__/middlewares/coordenacaoAccess.test.ts`.
 - HTTP API usa o **JWT authorizer** nativo → valida o token e injeta claims no evento.
 - Autorização de papel: middleware que lê `cognito:groups` das claims.
 - Autorização de dado (ownership): o `responsavel` só acessa recursos das crianças vinculadas a ele; o `professor` só das turmas que leciona. Validado no service via vínculos no banco.
@@ -104,7 +105,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 ### Auth/usuários (CRUD completo)
 | Método | Rota | Papel | Descrição |
 |---|---|---|---|
-| POST | `/usuarios` | admin | Criar usuário (admin/professor/responsavel) |
+| POST | `/usuarios` | admin | Criar usuário (admin/coordenacao/professor/responsavel) |
 | GET | `/usuarios` | admin | Listar usuários (filtro: papel) |
 | GET | `/usuarios/{id}` | admin | Detalhe do usuário |
 | PUT | `/usuarios/{id}` | admin | Atualizar dados/papel |
@@ -115,7 +116,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 
 > **`GET /me` (papel `professor`) inclui `professorId`, resolvido sob demanda.** O schema `usuarios.professorId` nunca é gravado na criação — o backend resolve `professores._id` a partir de `usuarioId` a cada chamada (`getMeService`) e injeta como `professorId` na resposta. Sem essa resolução o campo vem `undefined` e a tela Perfil do professor não mostra o card "Meus dados".
 
-> **`POST /usuarios` — sem senha no body, senha temporária no retorno.** Body: `{ nome, email, papel, telefone? }` (`nome`≥3, `papel`∈`admin|professor|responsavel`). O backend cria o usuário no **Cognito com senha temporária gerada** (`AdminCreateUser` com `MessageAction: "SUPPRESS"` — **não** manda e-mail de convite), marca `email_verified`, adiciona ao grupo do papel e guarda o `cognitoSub`.
+> **`POST /usuarios` — sem senha no body, senha temporária no retorno.** Body: `{ nome, email, papel, telefone? }` (`nome`≥3, `papel`∈`admin|coordenacao|professor|responsavel`). O backend cria o usuário no **Cognito com senha temporária gerada** (`AdminCreateUser` com `MessageAction: "SUPPRESS"` — **não** manda e-mail de convite), marca `email_verified`, adiciona ao grupo do papel e guarda o `cognitoSub`.
 >
 > **Modelo de entrega = "admin define e comunica":** a resposta inclui **`senhaTemporaria`** (retornada **uma única vez**, não persistida) — o front mostra num modal para o admin copiar e repassar ao usuário. O usuário loga com ela e troca no 1º login (challenge `NEW_PASSWORD`). **O front nunca coleta senha.** Falha na gravação faz rollback do usuário no Cognito.
 >

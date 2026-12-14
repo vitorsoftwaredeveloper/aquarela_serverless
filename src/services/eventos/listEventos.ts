@@ -1,3 +1,4 @@
+import { isGestao } from "../../types/auth";
 import { EventoRepository } from "../../repositories/evento.repository";
 import { TurmaRepository } from "../../repositories/turma.repository";
 import { CriancaRepository } from "../../repositories/crianca.repository";
@@ -34,7 +35,7 @@ export const listEventosService = async (
 ): Promise<IEventoComFotosUrl[]> => {
   const query: Record<string, unknown> = {};
 
-  if (requester.papel !== "admin") {
+  if (!isGestao(requester.papel)) {
     const turmaIds = await resolveTurmaIdsVisiveis(requester);
     query.$or = [
       { turmaId: { $exists: false } },

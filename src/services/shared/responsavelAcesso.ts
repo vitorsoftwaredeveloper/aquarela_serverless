@@ -11,6 +11,7 @@ import { httpError, STATUS_CODE } from "../../utils/errors";
 
 const NOME_PAPEL: Record<Role, string> = {
   admin: "administrador",
+  coordenacao: "coordenador",
   professor: "professor",
   responsavel: "responsável",
 };

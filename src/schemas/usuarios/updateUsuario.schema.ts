@@ -8,7 +8,7 @@ export const updateUsuarioSchema: JSONSchemaType<IUpdateUsuarioPayload> = {
     telefone: { type: "string", nullable: true },
     papel: {
       type: "string",
-      enum: ["admin", "professor", "responsavel"],
+      enum: ["admin", "coordenacao", "professor", "responsavel"],
       nullable: true,
     },
   },

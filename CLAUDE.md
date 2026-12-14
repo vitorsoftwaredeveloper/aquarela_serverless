@@ -18,7 +18,7 @@ Sistema de gestão para **berçário e hotelzinho infantil** (crianças de 1 a 8
 
 Simulador **público** de mensalidade para interessados (sem login).
 
-> A **criança não é usuário** — é a entidade acompanhada. Usuários = `admin`, `professor`, `responsavel` (+ visitante público).
+> A **criança não é usuário** — é a entidade acompanhada. Usuários = `admin`, `coordenacao`, `professor`, `responsavel` (+ visitante público).
 
 ## 2. Papel deste repositório
 
@@ -75,7 +75,8 @@ Detalhes: [`docs/03-Backend.md`](./docs/03-Backend.md).
 
 ## 5. Domínio e regras críticas
 
-- **RBAC:** grupos Cognito `admin` / `professor` / `responsavel`. `roleGuard` lê `cognito:groups`.
+- **RBAC:** grupos Cognito `admin` / `coordenacao` / `professor` / `responsavel`. `roleGuard` lê `cognito:groups`.
+- **Coordenação (`coordenacao`) = admin sem financeiro.** Toda rota `admin` aceita também `coordenacao`, exceto `financeiro/*`, `despesas`, `mensalidades`, `pagamentos/manual`, `relatorios`, `config/precos` e `usuarios` (menos `getMe`/`verificarEmail`). Edita plano/vencimento da criança, não vê totais. Service usa `isGestao(papel)` (`src/types/auth`), nunca `papel === "admin"` para regra de gestão. Rota nova `admin` → decidir se entra `coordenacao`; `__tests__/middlewares/coordenacaoAccess.test.ts` quebra se a rota não estiver classificada certo.
 - **Autorização de dado (ownership) — obrigatória no service:** `responsavel` só acessa recursos das crianças vinculadas a ele; `professor` só das turmas que leciona. Nunca confiar no cliente.
 - **Validação:** todo payload de entrada passa por `ajv` antes do service.
 - **Erros padronizados:** `{ error: { code, message, details? } }` com HTTP status correto (400/401/403/404/409/422/500).
@@ -218,7 +219,7 @@ Schema completo, índices e consultas: [`docs/04-Banco-de-Dados.md`](./docs/04-B
 `serverless.local.yml` sobe sem `authorizer` do Cognito e sem nenhuma
 variável vinda do SSM — por isso funciona antes do Cognito estar
 provisionado. Para simular um usuário autenticado localmente, mande headers
-`x-dev-sub`, `x-dev-role` (`admin`/`professor`/`responsavel`) e
+`x-dev-sub`, `x-dev-role` (`admin`/`coordenacao`/`professor`/`responsavel`) e
 `x-dev-email` nas requisições (ver `src/middlewares/auth.ts`; esse fallback
 só é lido quando `STAGE` é `dev`/`local`, nunca em `staging`/`prod`). Rotas
 que chamam o Cognito de verdade (criar/remover usuário) só funcionam após o
@@ -233,8 +234,8 @@ lê Cognito e Mongo via **SSM Parameter Store** — nada disso é provisionado
 automaticamente. Antes do primeiro deploy em cada stage:
 
 1. **Cognito:** criar um User Pool + App Client (sem secret, fluxo
-   `USER_PASSWORD_AUTH`/`ADMIN_USER_PASSWORD_AUTH`) e 3 grupos:
-   `admin`, `professor`, `responsavel`.
+   `USER_PASSWORD_AUTH`/`ADMIN_USER_PASSWORD_AUTH`) e 4 grupos:
+   `admin`, `coordenacao`, `professor`, `responsavel`.
 2. **SSM Parameter Store** (`String`/`SecureString`), prefixo
    `/aquarela_serverless/<stage>/...` (dev usa `/aquarela_serverless/...`
    sem o stage no meio — ver `config/dev.json`):

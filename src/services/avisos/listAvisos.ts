@@ -1,3 +1,4 @@
+import { isGestao } from "../../types/auth";
 import { AvisoRepository } from "../../repositories/aviso.repository";
 import { TurmaRepository } from "../../repositories/turma.repository";
 import { CriancaRepository } from "../../repositories/crianca.repository";
@@ -30,7 +31,7 @@ const resolveTurmaIdsVisiveis = async (
 export const listAvisosService = async (
   requester: IUsuario,
 ): Promise<IAviso[]> => {
-  if (requester.papel === "admin") {
+  if (isGestao(requester.papel)) {
     return (await AvisoRepository.find({}, null, {
       sort: { createdAt: -1 },
     })) as IAviso[];

@@ -1,7 +1,5 @@
-import { AuthClaims, Role } from "../types/auth";
+import { AuthClaims, Role, ROLES } from "../types/auth";
 import { httpError, STATUS_CODE } from "../utils/errors";
-
-const ROLES: Role[] = ["admin", "professor", "responsavel"];
 
 const isRole = (value: string): value is Role =>
   (ROLES as string[]).includes(value);

@@ -7,7 +7,7 @@ import { moverCriancaTurmaService } from "../../services/criancas/moverCriancaTu
 import { sendSuccessResponse } from "../../utils/http";
 
 export const execute = withErrorHandling(
-  requireRole("admin")(async (event): Promise<APIGatewayProxyResult> => {
+  requireRole("admin", "coordenacao", "coordenacao")(async (event): Promise<APIGatewayProxyResult> => {
     const payload = validateBody(
       moverCriancaTurmaSchema,
       parseRequestBody(event.body),

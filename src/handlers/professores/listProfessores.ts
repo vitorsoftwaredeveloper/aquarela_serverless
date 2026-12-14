@@ -5,7 +5,7 @@ import { listProfessoresService } from "../../services/professores/listProfessor
 import { sendSuccessResponse } from "../../utils/http";
 
 export const execute = withErrorHandling(
-  requireRole("admin")(async (): Promise<APIGatewayProxyResult> => {
+  requireRole("admin", "coordenacao", "coordenacao")(async (): Promise<APIGatewayProxyResult> => {
     const professores = await listProfessoresService();
 
     return sendSuccessResponse(professores);

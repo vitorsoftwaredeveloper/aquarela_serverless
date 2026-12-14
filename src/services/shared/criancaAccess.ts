@@ -1,3 +1,4 @@
+import { isGestao } from "../../types/auth";
 import { ICrianca, IResponsavel } from "../../types/criancas";
 import { IUsuario } from "../../types/usuarios";
 import { onlyDigits } from "../../utils/cpf";
@@ -36,7 +37,7 @@ export const assertPodeEditarCrianca = (
   crianca: ICrianca,
   payload: Partial<Record<(typeof CAMPOS_EXCLUSIVOS_ADMIN)[number], unknown>>,
 ): void => {
-  if (requester.papel === "admin") return;
+  if (isGestao(requester.papel)) return;
 
   if (!isResponsavelDaCrianca(crianca, requester)) {
     throw httpError(
@@ -80,7 +81,7 @@ export const assertMutacaoResponsaveis = (
   crianca: Pick<ICrianca, "responsaveis">,
   payload: Partial<Pick<ICrianca, "responsaveis">>,
 ): void => {
-  if (requester.papel === "admin" || !payload.responsaveis) return;
+  if (isGestao(requester.papel) || !payload.responsaveis) return;
 
   const porCpf = new Map<string, IResponsavel>(
     crianca.responsaveis.map((responsavel) => [

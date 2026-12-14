@@ -12,6 +12,7 @@ import {
 } from "@aws-sdk/client-cognito-identity-provider";
 import { randomUUID } from "crypto";
 import { httpError, STATUS_CODE } from "../utils/errors";
+import { Role } from "../types/auth";
 
 let cognitoClient: CognitoIdentityProviderClient | null = null;
 
@@ -39,7 +40,7 @@ export interface ICreateCognitoUserResult {
  */
 export const createCognitoUser = async (
   email: string,
-  papel: "admin" | "professor" | "responsavel",
+  papel: Role,
 ): Promise<ICreateCognitoUserResult> => {
   console.log("IN - createCognitoUser");
 
@@ -114,8 +115,8 @@ export const cognitoUserExists = async (email: string): Promise<boolean> => {
 
 export const changeCognitoUserGroup = async (
   email: string,
-  papelAnterior: "admin" | "professor" | "responsavel",
-  papelNovo: "admin" | "professor" | "responsavel",
+  papelAnterior: Role,
+  papelNovo: Role,
 ): Promise<void> => {
   if (papelAnterior === papelNovo) return;
 
