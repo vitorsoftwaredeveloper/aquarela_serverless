@@ -1,11 +1,13 @@
-import { db } from "../../libs/mongo";
 import { ProfessorRepository } from "../../repositories/professor.repository";
-import { TurmaRepository } from "../../repositories/turma.repository";
 import { UsuarioRepository } from "../../repositories/usuario.repository";
 import { removeCognitoUser } from "../../libs/cognito";
 import { IUsuario } from "../../types/usuarios";
 import { httpError, STATUS_CODE } from "../../utils/errors";
-import { removerFotoDoBucket } from "../shared/fotoProfessor";
+import {
+  apagarCadastroProfessor,
+  assertProfessorNaoEhUnicoDeTurma,
+  desvincularProfessorDasTurmas,
+} from "../shared/professorCadastro";
 
 export const removeProfessorService = async (
   professorId: string,
@@ -19,26 +21,8 @@ export const removeProfessorService = async (
     );
   }
 
-  const turmasVinculadas = await TurmaRepository.find({
-    professorIds: professorId,
-  });
-  const turmaOndeEhUnico = turmasVinculadas.find(
-    (turma: any) => turma.professorIds.length === 1,
-  );
-  if (turmaOndeEhUnico) {
-    throw httpError(
-      STATUS_CODE.CONFLICT,
-      "PROFESSOR_COM_TURMA_VINCULADA",
-      "Não é possível remover: professor é o único responsável por uma turma. Adicione outro professor antes.",
-    );
-  }
-  if (turmasVinculadas.length > 0) {
-    await db();
-    await TurmaRepository.model.updateMany(
-      { professorIds: professorId },
-      { $pull: { professorIds: professorId } },
-    );
-  }
+  const totalTurmas = await assertProfessorNaoEhUnicoDeTurma(professorId);
+  await desvincularProfessorDasTurmas(professorId, totalTurmas);
 
   const usuarioVinculado = (await UsuarioRepository.findById(
     (professor as any).usuarioId,
@@ -57,7 +41,8 @@ export const removeProfessorService = async (
     await UsuarioRepository.deleteOne({ _id: usuarioVinculado._id });
   }
 
-  await ProfessorRepository.deleteOne({ _id: professorId });
-
-  await removerFotoDoBucket((professor as any).foto);
+  await apagarCadastroProfessor({
+    _id: professorId,
+    foto: (professor as any).foto,
+  });
 };

@@ -1,12 +1,16 @@
 import { UsuarioRepository } from "../../repositories/usuario.repository";
 import { CriancaRepository } from "../../repositories/crianca.repository";
 import { ProfessorRepository } from "../../repositories/professor.repository";
-import { TurmaRepository } from "../../repositories/turma.repository";
 import { DispositivoRepository } from "../../repositories/dispositivo.repository";
 import { removeCognitoUser } from "../../libs/cognito";
 import { IUsuario } from "../../types/usuarios";
 import { IProfessor } from "../../types/professores";
 import { httpError, STATUS_CODE } from "../../utils/errors";
+import {
+  apagarCadastroProfessor,
+  assertProfessorNaoEhUnicoDeTurma,
+  desvincularProfessorDasTurmas,
+} from "../shared/professorCadastro";
 
 export const removeUsuarioService = async (
   usuarioId: string,
@@ -37,18 +41,9 @@ export const removeUsuarioService = async (
   const professor = (await ProfessorRepository.findOne({
     usuarioId,
   })) as IProfessor | null;
-  if (professor) {
-    const turmasVinculadas = await TurmaRepository.count({
-      professorId: professor._id,
-    });
-    if (turmasVinculadas > 0) {
-      throw httpError(
-        STATUS_CODE.CONFLICT,
-        "USUARIO_COM_VINCULOS",
-        "Professor possui turmas vinculadas. Reatribua as turmas antes de excluir.",
-      );
-    }
-  }
+  const totalTurmas = professor
+    ? await assertProfessorNaoEhUnicoDeTurma(String(professor._id))
+    : 0;
 
   // Hard delete: remove do Cognito e do banco.
   // Tolera usuário já ausente no Cognito para não travar a limpeza do banco.
@@ -63,7 +58,8 @@ export const removeUsuarioService = async (
   await UsuarioRepository.deleteOne({ _id: usuarioId });
 
   if (professor) {
-    await ProfessorRepository.deleteOne({ _id: professor._id });
+    await desvincularProfessorDasTurmas(String(professor._id), totalTurmas);
+    await apagarCadastroProfessor(professor);
   }
 
   await DispositivoRepository.model.deleteMany({ usuarioId });

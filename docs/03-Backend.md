@@ -108,7 +108,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 | POST | `/usuarios` | admin | Criar usuário (admin/coordenacao/professor/responsavel) |
 | GET | `/usuarios` | admin | Listar usuários (filtro: papel) |
 | GET | `/usuarios/{id}` | admin | Detalhe do usuário |
-| PUT | `/usuarios/{id}` | admin | Atualizar dados/papel |
+| PUT | `/usuarios/{id}` | admin | Atualizar dados/papel. **Sair de `professor`** apaga o cadastro em `professores` (e foto) e tira a pessoa de `turmas.professorIds` — `409 PROFESSOR_COM_TURMA_VINCULADA` se for a única professora de alguma turma, checado antes de mexer no Cognito. **Entrar em `professor`** sem cadastro em `professores` é `422 PROFESSOR_SEM_CADASTRO` (cadastro de professor só pela rota `/professores`) |
 | PUT | `/usuarios/{id}/senha` | admin | Redefinir a senha de qualquer usuário |
 | DELETE | `/usuarios/{id}` | admin | Remover usuário **em definitivo** (hard delete: apaga do banco + `AdminDeleteUser` no Cognito) |
 | POST | `/usuarios/verificar-email` | admin | Disponibilidade de um e-mail antes do cadastro (`LIVRE`/`RESPONSAVEL_EXISTENTE`/`EM_USO`) |

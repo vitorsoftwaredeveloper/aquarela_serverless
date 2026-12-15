@@ -15,17 +15,19 @@ export const listProfessoresService = async (): Promise<IProfessor[]> => {
 
   const professorIds = professores.map((p) => p._id);
   const turmas = (await TurmaRepository.find(
-    { professorId: { $in: professorIds } },
-    { nome: 1, professorId: 1 },
+    { professorIds: { $in: professorIds } },
+    { nome: 1, professorIds: 1 },
     { sort: { nome: 1 } },
   )) as ITurma[];
 
   const turmasPorProfessor = new Map<string, { _id: string; nome: string }[]>();
   for (const turma of turmas) {
-    const key = String(turma.professorId);
-    const lista = turmasPorProfessor.get(key) ?? [];
-    lista.push({ _id: String(turma._id), nome: turma.nome });
-    turmasPorProfessor.set(key, lista);
+    for (const professorId of turma.professorIds ?? []) {
+      const key = String(professorId);
+      const lista = turmasPorProfessor.get(key) ?? [];
+      lista.push({ _id: String(turma._id), nome: turma.nome });
+      turmasPorProfessor.set(key, lista);
+    }
   }
 
   const professoresComTurmas = professores.map((p) => ({
