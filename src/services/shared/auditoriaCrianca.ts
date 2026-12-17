@@ -1,6 +1,5 @@
 import { IAuditoriaEntry, ICrianca } from "../../types/criancas";
 
-/** Trilha embutida capada (CAD-09) — ver comentário em `models/Crianca.ts`. */
 export const AUDITORIA_MAX_ENTRIES = 50;
 
 export const appendAuditoria = (

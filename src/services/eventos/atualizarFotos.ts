@@ -1,27 +1,16 @@
 import { EventoRepository } from "../../repositories/evento.repository";
-import { IAtualizarFotosPayload, IEvento, IFotoEvento } from "../../types/eventos";
+import { IAtualizarFotosPayload, IFotoEvento } from "../../types/eventos";
 import { IUsuario } from "../../types/usuarios";
 import { httpError, STATUS_CODE } from "../../utils/errors";
-import { assertPodeGerenciarEvento } from "../shared/eventoAccess";
-import { IEventoComFotosUrl, withFotosUrl } from "./withFotosUrl";
+import { loadEventoGerenciavel } from "../shared/eventoAccess";
+import { buscarEventoComFotos, IEventoComFotosUrl } from "./eventoComFotos";
 
 export const atualizarFotosService = async (
   requester: IUsuario,
   eventoId: string,
   payload: IAtualizarFotosPayload,
 ): Promise<IEventoComFotosUrl> => {
-  const evento = (await EventoRepository.findById(
-    eventoId,
-  )) as IEvento | null;
-  if (!evento) {
-    throw httpError(
-      STATUS_CODE.NOT_FOUND,
-      "NOT_FOUND",
-      "Evento não encontrado.",
-    );
-  }
-
-  await assertPodeGerenciarEvento(requester, evento);
+  const evento = await loadEventoGerenciavel(requester, eventoId);
 
   const keysAtuais = new Set(evento.fotos.map((foto) => foto.key));
   const keysPayload = payload.fotos.map((foto) => foto.key);
@@ -49,5 +38,5 @@ export const atualizarFotosService = async (
     { $set: { fotos: fotosAtualizadas } },
   );
 
-  return withFotosUrl((await EventoRepository.findById(eventoId)) as IEvento);
+  return buscarEventoComFotos(eventoId);
 };

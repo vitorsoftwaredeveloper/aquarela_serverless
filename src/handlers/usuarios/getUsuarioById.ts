@@ -1,12 +1,12 @@
 import { APIGatewayProxyResult } from "aws-lambda";
 import { withErrorHandling } from "../../middlewares/errorHandler";
 import { requireRole } from "../../middlewares/roleGuard";
-import { getUsuarioByIdService } from "../../services/usuarios/getUsuarioById";
+import { buscarUsuario } from "../../services/usuarios/buscarUsuario";
 import { sendSuccessResponse } from "../../utils/http";
 
 export const execute = withErrorHandling(
   requireRole("admin")(async (event): Promise<APIGatewayProxyResult> => {
-    const usuario = await getUsuarioByIdService(event.pathParameters.id);
+    const usuario = await buscarUsuario(event.pathParameters.id);
     return sendSuccessResponse(usuario);
   }),
 );

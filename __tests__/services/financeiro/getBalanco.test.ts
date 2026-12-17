@@ -4,15 +4,14 @@ import { DespesaRepository } from "../../../src/repositories/despesa.repository"
 import { RelatorioAnualRepository } from "../../../src/repositories/relatorioAnual.repository";
 
 jest.mock("../../../src/repositories/pagamento.repository", () => ({
-  PagamentoRepository: { model: { aggregate: jest.fn() } },
+  PagamentoRepository: { aggregate: jest.fn() },
 }));
 jest.mock("../../../src/repositories/despesa.repository", () => ({
-  DespesaRepository: { model: { aggregate: jest.fn() } },
+  DespesaRepository: { aggregate: jest.fn() },
 }));
 jest.mock("../../../src/repositories/relatorioAnual.repository", () => ({
   RelatorioAnualRepository: { findOne: jest.fn() },
 }));
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn().mockResolvedValue(undefined) }));
 
 const mesGmt3 = (date: Date): number =>
   new Date(date.getTime() - 3 * 60 * 60 * 1000).getUTCMonth() + 1;
@@ -43,10 +42,10 @@ describe("getBalancoService", () => {
       data: new Date("2026-08-01T02:00:00.000Z"), // 31/07/2026 23:00 GMT-3
       valor: 500,
     };
-    (PagamentoRepository.model.aggregate as jest.Mock).mockImplementation(
+    (PagamentoRepository.aggregate as jest.Mock).mockImplementation(
       simulateAggregate([pagamentoTardio]),
     );
-    (DespesaRepository.model.aggregate as jest.Mock).mockImplementation(
+    (DespesaRepository.aggregate as jest.Mock).mockImplementation(
       simulateAggregate([]),
     );
 
@@ -64,10 +63,10 @@ describe("getBalancoService", () => {
       data: new Date("2026-08-01T01:00:00.000Z"), // 31/07/2026 22:00 GMT-3
       valor: 120,
     };
-    (PagamentoRepository.model.aggregate as jest.Mock).mockImplementation(
+    (PagamentoRepository.aggregate as jest.Mock).mockImplementation(
       simulateAggregate([]),
     );
-    (DespesaRepository.model.aggregate as jest.Mock).mockImplementation(
+    (DespesaRepository.aggregate as jest.Mock).mockImplementation(
       simulateAggregate([despesaTardia]),
     );
 
@@ -81,10 +80,10 @@ describe("getBalancoService", () => {
   });
 
   it("calcula saldo por mês num período anual", async () => {
-    (PagamentoRepository.model.aggregate as jest.Mock).mockResolvedValue([
+    (PagamentoRepository.aggregate as jest.Mock).mockResolvedValue([
       { _id: 3, total: 1000 },
     ]);
-    (DespesaRepository.model.aggregate as jest.Mock).mockResolvedValue([
+    (DespesaRepository.aggregate as jest.Mock).mockResolvedValue([
       { _id: 3, total: 400 },
     ]);
 
@@ -120,8 +119,8 @@ describe("getBalancoService · ano já expurgado pelo cron anual", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (RelatorioAnualRepository.findOne as jest.Mock).mockResolvedValue(snapshot);
-    (PagamentoRepository.model.aggregate as jest.Mock).mockResolvedValue([]);
-    (DespesaRepository.model.aggregate as jest.Mock).mockResolvedValue([]);
+    (PagamentoRepository.aggregate as jest.Mock).mockResolvedValue([]);
+    (DespesaRepository.aggregate as jest.Mock).mockResolvedValue([]);
   });
 
   it("serve do fechamento em vez de devolver zero: os pagamentos do ano não existem mais", async () => {
@@ -136,7 +135,7 @@ describe("getBalancoService · ano já expurgado pelo cron anual", () => {
     });
     // Regressão: agregar ao vivo aqui daria 0 e o gráfico do dashboard
     // (que navega até 2020) mostraria um ano inteiro vazio.
-    expect(PagamentoRepository.model.aggregate).not.toHaveBeenCalled();
+    expect(PagamentoRepository.aggregate).not.toHaveBeenCalled();
   });
 
   it("respeita o recorte YYYY-MM em cima do fechamento", async () => {

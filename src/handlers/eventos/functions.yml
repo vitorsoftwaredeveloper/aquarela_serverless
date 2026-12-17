@@ -10,7 +10,8 @@ criarEvento:
 listEventos:
   handler: src/handlers/eventos/listEventos.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.fotosLeituraIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.lerFotos}
   events:
     - httpApi:
         method: GET
@@ -21,7 +22,8 @@ listEventos:
 atualizarEvento:
   handler: src/handlers/eventos/atualizarEvento.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.fotosLeituraIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.lerFotos}
   events:
     - httpApi:
         method: PUT
@@ -32,7 +34,8 @@ atualizarEvento:
 adicionarFotos:
   handler: src/handlers/eventos/adicionarFotos.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.fotosEscritaIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.gravarFotos}
   events:
     - httpApi:
         method: POST
@@ -43,7 +46,8 @@ adicionarFotos:
 atualizarFotos:
   handler: src/handlers/eventos/atualizarFotos.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.fotosLeituraIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.lerFotos}
   events:
     - httpApi:
         method: PUT
@@ -54,7 +58,8 @@ atualizarFotos:
 removerFoto:
   handler: src/handlers/eventos/removerFoto.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.fotosEscritaIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.gravarFotos}
   events:
     - httpApi:
         method: DELETE
@@ -68,19 +73,9 @@ publicarEvento:
     FIREBASE_SERVICE_ACCOUNT: ${self:custom.environment.FIREBASE_SERVICE_ACCOUNT}
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/firebase_service_account
-        - ${self:custom.ssmParameterArn}/*/firebase_service_account
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
+    - ${self:custom.iam.lerCredencialFirebase}
+    - ${self:custom.iam.lerChaveCriptografia}
+    - ${self:custom.iam.lerFotos}
   events:
     - httpApi:
         method: POST
@@ -91,7 +86,8 @@ publicarEvento:
 removeEvento:
   handler: src/handlers/eventos/removeEvento.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.fotosEscritaIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.gravarFotos}
   events:
     - httpApi:
         method: DELETE

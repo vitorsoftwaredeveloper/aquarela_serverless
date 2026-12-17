@@ -4,14 +4,8 @@ createAviso:
     FIREBASE_SERVICE_ACCOUNT: ${self:custom.environment.FIREBASE_SERVICE_ACCOUNT}
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/firebase_service_account
-        - ${self:custom.ssmParameterArn}/*/firebase_service_account
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.lerCredencialFirebase}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: POST

@@ -1,4 +1,5 @@
 import { Schema } from "mongoose";
+import { PLATAFORMAS_DISPOSITIVO } from "../types/dispositivos";
 
 export const DispositivoSchema = new Schema(
   {
@@ -11,7 +12,7 @@ export const DispositivoSchema = new Schema(
     token: { type: String, required: true, unique: true },
     plataforma: {
       type: String,
-      enum: ["android", "ios", "web", "desktop"],
+      enum: PLATAFORMAS_DISPOSITIVO,
       required: true,
     },
     instalado: { type: Boolean, required: true, default: false },

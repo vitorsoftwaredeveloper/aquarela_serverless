@@ -1,6 +1,6 @@
 import { JSONSchemaType } from "ajv";
 import { ICreateCriancaPayload } from "../../types/criancas";
-import { fotoUploadSchema } from "./foto.schema";
+import { fotoUploadSchema } from "../shared/foto.schema";
 
 const responsavelSchema = {
   type: "object",

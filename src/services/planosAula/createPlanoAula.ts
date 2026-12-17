@@ -1,21 +1,21 @@
 import { PlanoAulaRepository } from "../../repositories/planoAula.repository";
 import { ICreatePlanoAulaPayload, IPlanoAula } from "../../types/planosAula";
 import { IUsuario } from "../../types/usuarios";
-import { resolveProfessorId } from "../../utils/requester";
-import { getTurmaByIdService } from "../turmas/getTurmaById";
+import { resolveProfessorId } from "../shared/requester";
+import { loadTurmaAcessivel } from "../shared/turmaAccess";
 
 export const createPlanoAulaService = async (
   requester: IUsuario,
   payload: ICreatePlanoAulaPayload,
 ): Promise<IPlanoAula> => {
-  const turma = await getTurmaByIdService(requester, payload.turmaId);
+  const turma = await loadTurmaAcessivel(requester, payload.turmaId);
 
   const professorId =
     requester.papel === "professor"
       ? await resolveProfessorId(requester)
       : turma.professorIds[0];
 
-  const created = await PlanoAulaRepository.insertOne({
+  return PlanoAulaRepository.insertOne({
     turmaId: payload.turmaId,
     professorId,
     titulo: payload.titulo,
@@ -24,6 +24,4 @@ export const createPlanoAulaService = async (
     objetivos: payload.objetivos,
     materiais: payload.materiais,
   });
-
-  return (await PlanoAulaRepository.findById(created._id)) as IPlanoAula;
 };

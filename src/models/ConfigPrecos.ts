@@ -1,4 +1,5 @@
 import { Schema } from "mongoose";
+import { TIPOS_PLANO } from "../types/configPrecos";
 
 const DescontoSchema = new Schema(
   {
@@ -11,7 +12,7 @@ const DescontoSchema = new Schema(
 const PlanoSchema = new Schema(
   {
     nome: { type: String, required: true, trim: true },
-    tipo: { type: String, enum: ["integral", "meioPeriodo"], required: true },
+    tipo: { type: String, enum: TIPOS_PLANO, required: true },
     valorMensal: { type: Number, required: true, min: 0 },
     valorDiario: { type: Number, min: 0 },
     descontos: { type: [DescontoSchema], default: [] },
@@ -26,10 +27,6 @@ const InadimplenciaSchema = new Schema(
   { _id: false },
 );
 
-/**
- * Singleton — sempre um único documento, `_id` fixo ("singleton"). Ver
- * `repositories/configPrecos.repository.ts` (upsert por esse `_id`).
- */
 export const ConfigPrecosSchema = new Schema(
   {
     _id: { type: String, default: "singleton" },

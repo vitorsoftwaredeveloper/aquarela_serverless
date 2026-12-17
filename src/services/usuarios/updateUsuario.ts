@@ -1,40 +1,21 @@
-import { UsuarioRepository } from "../../repositories/usuario.repository";
-import { ProfessorRepository } from "../../repositories/professor.repository";
 import { changeCognitoUserGroup } from "../../libs/cognito";
+import { ProfessorRepository } from "../../repositories/professor.repository";
+import { UsuarioRepository } from "../../repositories/usuario.repository";
+import { Role } from "../../types/auth";
 import { IUpdateUsuarioPayload, IUsuario } from "../../types/usuarios";
-import { IProfessor } from "../../types/professores";
 import { httpError, STATUS_CODE } from "../../utils/errors";
 import {
-  apagarCadastroProfessor,
   assertProfessorNaoEhUnicoDeTurma,
-  desvincularProfessorDasTurmas,
+  removerCadastroProfessor,
 } from "../shared/professorCadastro";
+import { buscarUsuario } from "./buscarUsuario";
 
-export const updateUsuarioService = async (
-  usuarioId: string,
-  payload: IUpdateUsuarioPayload,
-): Promise<IUsuario> => {
-  const usuario = (await UsuarioRepository.findById(
-    usuarioId,
-  )) as IUsuario | null;
+const trocarPapel = async (usuario: IUsuario, papel: Role): Promise<void> => {
+  const professor = await ProfessorRepository.findOne({
+    usuarioId: usuario._id,
+  });
 
-  if (!usuario) {
-    throw httpError(
-      STATUS_CODE.NOT_FOUND,
-      "NOT_FOUND",
-      "Usuário não encontrado.",
-    );
-  }
-
-  const trocaDePapel = !!payload.papel && payload.papel !== usuario.papel;
-
-  const professor = trocaDePapel
-    ? ((await ProfessorRepository.findOne({
-        usuarioId: usuario._id,
-      })) as IProfessor | null)
-    : null;
-
-  if (trocaDePapel && payload.papel === "professor" && !professor) {
+  if (papel === "professor" && !professor) {
     throw httpError(
       STATUS_CODE.UNPROCESSABLE_ENTITY,
       "PROFESSOR_SEM_CADASTRO",
@@ -42,27 +23,27 @@ export const updateUsuarioService = async (
     );
   }
 
-  const deixaDeSerProfessor =
-    trocaDePapel && payload.papel !== "professor" && !!professor;
-
-  const totalTurmas = deixaDeSerProfessor
-    ? await assertProfessorNaoEhUnicoDeTurma(String(professor!._id))
-    : 0;
-
-  if (trocaDePapel) {
-    await changeCognitoUserGroup(usuario.email, usuario.papel, payload.papel!);
+  const cadastroARemover = papel === "professor" ? null : professor;
+  if (cadastroARemover) {
+    await assertProfessorNaoEhUnicoDeTurma(cadastroARemover);
   }
 
-  if (deixaDeSerProfessor) {
-    await desvincularProfessorDasTurmas(String(professor!._id), totalTurmas);
-    await apagarCadastroProfessor(professor!);
-    await UsuarioRepository.updateOne(
-      { _id: usuarioId },
-      { $set: payload, $unset: { professorId: "" } },
-    );
-  } else {
-    await UsuarioRepository.updateOne({ _id: usuarioId }, { $set: payload });
+  await changeCognitoUserGroup(usuario.email, usuario.papel, papel);
+
+  if (cadastroARemover) await removerCadastroProfessor(cadastroARemover);
+};
+
+export const updateUsuarioService = async (
+  usuarioId: string,
+  payload: IUpdateUsuarioPayload,
+): Promise<IUsuario> => {
+  const usuario = await buscarUsuario(usuarioId);
+
+  if (payload.papel && payload.papel !== usuario.papel) {
+    await trocarPapel(usuario, payload.papel);
   }
 
-  return (await UsuarioRepository.findById(usuarioId)) as IUsuario;
+  await UsuarioRepository.updateOne({ _id: usuarioId }, { $set: payload });
+
+  return buscarUsuario(usuarioId);
 };

@@ -133,10 +133,6 @@ export const encryptCriancaFields = async <T extends Record<string, unknown>>(
   return result;
 };
 
-/**
- * Decifra os campos sensíveis de um documento lido do banco. `cpfHash`
- * nunca é devolvido ao chamador — é um detalhe interno do índice único.
- */
 export const decryptCriancaFields = async (
   data: (Partial<ICrianca> & { cpfHash?: string }) | null,
 ): Promise<ICrianca | null> => {

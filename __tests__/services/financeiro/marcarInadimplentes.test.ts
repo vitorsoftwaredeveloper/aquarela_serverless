@@ -2,11 +2,10 @@ import { marcarInadimplentesService } from "../../../src/services/financeiro/mar
 import { MensalidadeRepository } from "../../../src/repositories/mensalidade.repository";
 import { getConfigPrecosService } from "../../../src/services/configPrecos/getConfigPrecos";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/mensalidade.repository", () => ({
   MensalidadeRepository: {
     find: jest.fn(),
-    model: { bulkWrite: jest.fn() },
+    bulkWrite: jest.fn(),
   },
 }));
 jest.mock("../../../src/services/configPrecos/getConfigPrecos", () => ({
@@ -42,7 +41,7 @@ describe("marcarInadimplentesService", () => {
     const resultado = await marcarInadimplentesService();
 
     expect(resultado).toEqual({ marcadas: 1 });
-    const [operacoes] = (MensalidadeRepository.model.bulkWrite as jest.Mock)
+    const [operacoes] = (MensalidadeRepository.bulkWrite as jest.Mock)
       .mock.calls[0];
     expect(operacoes).toEqual([
       {
@@ -71,7 +70,7 @@ describe("marcarInadimplentesService", () => {
     const resultado = await marcarInadimplentesService();
 
     expect(resultado).toEqual({ marcadas: 0 });
-    expect(MensalidadeRepository.model.bulkWrite).not.toHaveBeenCalled();
+    expect(MensalidadeRepository.bulkWrite).not.toHaveBeenCalled();
   });
 
   it("conta a partir do vencimento de cada criança, não de um corte comum", async () => {
@@ -96,7 +95,7 @@ describe("marcarInadimplentesService", () => {
     const resultado = await marcarInadimplentesService();
 
     expect(resultado).toEqual({ marcadas: 1 });
-    const [operacoes] = (MensalidadeRepository.model.bulkWrite as jest.Mock)
+    const [operacoes] = (MensalidadeRepository.bulkWrite as jest.Mock)
       .mock.calls[0];
     expect(operacoes[0].updateOne.filter).toEqual({ _id: "vence-dia-05" });
   });
@@ -116,7 +115,7 @@ describe("marcarInadimplentesService", () => {
     const resultado = await marcarInadimplentesService();
 
     expect(resultado).toEqual({ marcadas: 1 });
-    const [operacoes] = (MensalidadeRepository.model.bulkWrite as jest.Mock)
+    const [operacoes] = (MensalidadeRepository.bulkWrite as jest.Mock)
       .mock.calls[0];
     expect(operacoes[0].updateOne.update.$set.inadimplenteDesde).toEqual(
       new Date("2027-01-04T03:00:00.000Z"),
@@ -152,6 +151,6 @@ describe("marcarInadimplentesService", () => {
       status: { $in: ["aberto", "atrasado"] },
       inadimplenteDesde: null,
     });
-    expect(MensalidadeRepository.model.bulkWrite).not.toHaveBeenCalled();
+    expect(MensalidadeRepository.bulkWrite).not.toHaveBeenCalled();
   });
 });

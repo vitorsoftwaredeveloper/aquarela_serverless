@@ -7,7 +7,6 @@ export interface IUsuario {
   email: string;
   papel: Role;
   telefone?: string;
-  professorId?: string;
   criancasVinculadas?: string[];
   createdAt?: Date;
   updatedAt?: Date;
@@ -20,22 +19,20 @@ export interface ICreateUsuarioPayload {
   telefone?: string;
 }
 
-/** Retorno do create: usuário + senha temporária entregue UMA vez ao admin. */
 export interface ICreateUsuarioResult extends IUsuario {
   senhaTemporaria: string;
 }
 
-export interface IUpdateUsuarioPayload {
-  nome?: string;
-  telefone?: string;
-  papel?: Role;
-}
+export type IUpdateUsuarioPayload = Partial<
+  Omit<ICreateUsuarioPayload, "email">
+>;
 
 export interface IRedefinirSenhaPayload {
   novaSenha: string;
 }
 
-export type ContextoEmail = "professor" | "usuario" | "responsavel";
+export const CONTEXTOS_EMAIL = ["professor", "usuario", "responsavel"] as const;
+export type ContextoEmail = (typeof CONTEXTOS_EMAIL)[number];
 
 export type StatusEmail = "LIVRE" | "RESPONSAVEL_EXISTENTE" | "EM_USO";
 

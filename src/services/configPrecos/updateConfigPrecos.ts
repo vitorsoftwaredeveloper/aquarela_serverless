@@ -5,6 +5,7 @@ import {
 import { IConfigPrecos, IUpdateConfigPrecosPayload } from "../../types/configPrecos";
 import { IUsuario } from "../../types/usuarios";
 import { httpError, STATUS_CODE } from "../../utils/errors";
+import { getConfigPrecosService } from "./getConfigPrecos";
 
 export const updateConfigPrecosService = async (
   requester: IUsuario,
@@ -31,7 +32,5 @@ export const updateConfigPrecosService = async (
     { upsert: true },
   );
 
-  return (await ConfigPrecosRepository.findOne({
-    _id: CONFIG_PRECOS_ID,
-  })) as IConfigPrecos;
+  return getConfigPrecosService();
 };

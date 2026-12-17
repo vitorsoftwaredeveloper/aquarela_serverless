@@ -1,16 +1,4 @@
 import { UsuarioRepository } from "../../repositories/usuario.repository";
-import { IResponsavel } from "../../types/criancas";
-
-export const usuarioIdsVinculados = (
-  responsaveis: IResponsavel[],
-): string[] => [
-  ...new Set(
-    responsaveis
-      .map((responsavel) => responsavel.usuarioId)
-      .filter((usuarioId): usuarioId is string => Boolean(usuarioId))
-      .map(String),
-  ),
-];
 
 export const sincronizarCriancasVinculadas = async (
   criancaId: string,

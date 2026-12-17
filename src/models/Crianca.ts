@@ -37,7 +37,7 @@ const SaudeSchema = new Schema(
 
 const FinanceiroCriancaSchema = new Schema(
   {
-    planoId: { type: Schema.Types.ObjectId, ref: "configPrecos" },
+    planoId: { type: String, ref: "configPrecos" },
     valorMensalidade: { type: Number, required: true },
     diaVencimento: { type: Number, required: true },
   },

@@ -1,4 +1,5 @@
 import { Schema } from "mongoose";
+import { ROLES } from "../types/auth";
 
 // Sem generic `Schema<T>`: o Mongoose exige que os tipos dos campos batam
 // exatamente com a interface de domínio (ex.: ObjectId vs `string`), o que
@@ -16,11 +17,10 @@ export const UsuarioSchema = new Schema(
     },
     papel: {
       type: String,
-      enum: ["admin", "coordenacao", "professor", "responsavel"],
+      enum: ROLES,
       required: true,
     },
     telefone: { type: String, trim: true },
-    professorId: { type: Schema.Types.ObjectId, ref: "professores" },
     criancasVinculadas: [{ type: Schema.Types.ObjectId, ref: "criancas" }],
   },
   { timestamps: true },

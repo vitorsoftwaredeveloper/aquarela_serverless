@@ -1,6 +1,8 @@
 import { IAnexoReferencia } from "../anexos";
 import { Role } from "../auth";
 
+export const TAMANHO_MAXIMO_MENSAGEM = 2000;
+
 export interface IMensagem {
   _id: string;
   criancaId: string;

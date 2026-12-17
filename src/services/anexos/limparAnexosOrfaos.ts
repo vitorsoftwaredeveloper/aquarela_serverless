@@ -1,4 +1,3 @@
-import { db } from "../../libs/mongo";
 import { deleteObject, listObjectsByPrefix } from "../../libs/s3";
 import { AgendaRepository } from "../../repositories/agenda.repository";
 import { EventoRepository } from "../../repositories/evento.repository";
@@ -9,9 +8,9 @@ import { PREFIXO_POR_ESCOPO } from "./anexoConstantes";
 const IDADE_MAXIMA_MS = 24 * 60 * 60 * 1000;
 
 const CHAVES_VINCULADAS_POR_ESCOPO: Record<EscopoAnexo, () => Promise<string[]>> = {
-  mensagem: () => MensagemRepository.model.distinct("anexos.key"),
-  agenda: () => AgendaRepository.model.distinct("anexos.key"),
-  mural: () => EventoRepository.model.distinct("fotos.key"),
+  mensagem: () => MensagemRepository.distinct("anexos.key"),
+  agenda: () => AgendaRepository.distinct("anexos.key"),
+  mural: () => EventoRepository.distinct("fotos.key"),
 };
 
 /**
@@ -23,7 +22,6 @@ const CHAVES_VINCULADAS_POR_ESCOPO: Record<EscopoAnexo, () => Promise<string[]>>
 export const limparAnexosOrfaosService = async (): Promise<{
   removidos: number;
 }> => {
-  await db();
   const agora = Date.now();
   let removidos = 0;
 

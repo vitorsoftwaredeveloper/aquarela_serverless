@@ -1,4 +1,5 @@
 import { Schema } from "mongoose";
+import { METODOS_PAGAMENTO, PROVEDORES_PAGAMENTO, STATUS_PAGAMENTO } from "../types/pagamentos";
 
 export const PagamentoSchema = new Schema(
   {
@@ -10,13 +11,13 @@ export const PagamentoSchema = new Schema(
     criancaId: { type: Schema.Types.ObjectId, ref: "criancas", required: true },
     metodo: {
       type: String,
-      enum: ["pix", "dinheiro"],
+      enum: METODOS_PAGAMENTO,
       required: true,
       default: "pix",
     },
     provedor: {
       type: String,
-      enum: ["mercadopago", "manual"],
+      enum: PROVEDORES_PAGAMENTO,
       required: true,
       default: "mercadopago",
     },
@@ -25,13 +26,12 @@ export const PagamentoSchema = new Schema(
     valor: { type: Number, required: true },
     status: {
       type: String,
-      enum: ["pendente", "pago", "expirado", "falhou"],
+      enum: STATUS_PAGAMENTO,
       default: "pendente",
       index: true,
     },
     pixCopiaECola: { type: String },
     qrBase64: { type: String },
-    reciboUrl: { type: String },
     recebidoPor: { type: Schema.Types.ObjectId, ref: "usuarios" },
     pagoEm: { type: Date },
     tentativasReconciliacao: { type: Number, default: 0 },

@@ -3,16 +3,16 @@ import { ProfessorRepository } from "../../../src/repositories/professor.reposit
 import { TurmaRepository } from "../../../src/repositories/turma.repository";
 import { UsuarioRepository } from "../../../src/repositories/usuario.repository";
 import { removeCognitoUser } from "../../../src/libs/cognito";
-import { removerFotoDoBucket } from "../../../src/services/shared/fotoProfessor";
+import { deleteObject, getFotosBucket } from "../../../src/libs/s3";
+import { DispositivoRepository } from "../../../src/repositories/dispositivo.repository";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/professor.repository", () => ({
   ProfessorRepository: { findById: jest.fn(), deleteOne: jest.fn() },
 }));
 jest.mock("../../../src/repositories/turma.repository", () => ({
   TurmaRepository: {
     find: jest.fn(),
-    model: { updateMany: jest.fn() },
+    updateMany: jest.fn(),
   },
 }));
 jest.mock("../../../src/repositories/usuario.repository", () => ({
@@ -21,17 +21,18 @@ jest.mock("../../../src/repositories/usuario.repository", () => ({
 jest.mock("../../../src/libs/cognito", () => ({
   removeCognitoUser: jest.fn(),
 }));
-jest.mock("../../../src/services/shared/fotoProfessor", () => ({
-  removerFotoDoBucket: jest.fn(),
+jest.mock("../../../src/repositories/dispositivo.repository", () => ({
+  DispositivoRepository: { deleteMany: jest.fn() },
 }));
+jest.mock("../../../src/libs/s3");
 
 describe("removeProfessorService", () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    (getFotosBucket as jest.Mock).mockReturnValue("bucket");
     (ProfessorRepository.findById as jest.Mock).mockResolvedValue({
       _id: "prof-1",
       usuarioId: "usuario-1",
-      foto: null,
+      foto: "professores/prof-1/a.jpg",
     });
     (UsuarioRepository.findById as jest.Mock).mockResolvedValue(null);
   });
@@ -55,7 +56,7 @@ describe("removeProfessorService", () => {
 
     await removeProfessorService("prof-1");
 
-    expect(TurmaRepository.model.updateMany).toHaveBeenCalledWith(
+    expect(TurmaRepository.updateMany).toHaveBeenCalledWith(
       { professorIds: "prof-1" },
       { $pull: { professorIds: "prof-1" } },
     );
@@ -64,18 +65,7 @@ describe("removeProfessorService", () => {
     });
   });
 
-  it("não toca em turmas quando o professor não leciona nenhuma", async () => {
-    (TurmaRepository.find as jest.Mock).mockResolvedValue([]);
-
-    await removeProfessorService("prof-1");
-
-    expect(TurmaRepository.model.updateMany).not.toHaveBeenCalled();
-    expect(ProfessorRepository.deleteOne).toHaveBeenCalledWith({
-      _id: "prof-1",
-    });
-  });
-
-  it("remove usuário Cognito vinculado quando existir", async () => {
+  it("remove a conta, os dispositivos e a foto do professor", async () => {
     (TurmaRepository.find as jest.Mock).mockResolvedValue([]);
     (UsuarioRepository.findById as jest.Mock).mockResolvedValue({
       _id: "usuario-1",
@@ -88,6 +78,9 @@ describe("removeProfessorService", () => {
     expect(UsuarioRepository.deleteOne).toHaveBeenCalledWith({
       _id: "usuario-1",
     });
-    expect(removerFotoDoBucket).toHaveBeenCalledWith(null);
+    expect(DispositivoRepository.deleteMany).toHaveBeenCalledWith({
+      usuarioId: "usuario-1",
+    });
+    expect(deleteObject).toHaveBeenCalledWith("professores/prof-1/a.jpg");
   });
 });

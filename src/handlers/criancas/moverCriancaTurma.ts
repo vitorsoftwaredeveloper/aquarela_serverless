@@ -1,19 +1,16 @@
 import { APIGatewayProxyResult } from "aws-lambda";
 import { withErrorHandling } from "../../middlewares/errorHandler";
 import { requireRole } from "../../middlewares/roleGuard";
-import { parseRequestBody, validateBody } from "../../middlewares/validate";
+import { validateBody } from "../../middlewares/validate";
 import { moverCriancaTurmaSchema } from "../../schemas/criancas/moverCriancaTurma.schema";
-import { moverCriancaTurmaService } from "../../services/criancas/moverCriancaTurma";
+import { vincularCriancaTurma } from "../../services/shared/vincularCriancaTurma";
 import { sendSuccessResponse } from "../../utils/http";
 
 export const execute = withErrorHandling(
-  requireRole("admin", "coordenacao", "coordenacao")(async (event): Promise<APIGatewayProxyResult> => {
-    const payload = validateBody(
-      moverCriancaTurmaSchema,
-      parseRequestBody(event.body),
-    );
+  requireRole("admin", "coordenacao")(async (event): Promise<APIGatewayProxyResult> => {
+    const payload = validateBody(moverCriancaTurmaSchema, event.body);
 
-    const crianca = await moverCriancaTurmaService(
+    const crianca = await vincularCriancaTurma(
       event.pathParameters.id,
       payload.turmaId,
     );

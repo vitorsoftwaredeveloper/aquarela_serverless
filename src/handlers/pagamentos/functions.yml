@@ -4,14 +4,8 @@ createPagamento:
     MERCADOPAGO_ACCESS_TOKEN: ${self:custom.environment.MERCADOPAGO_ACCESS_TOKEN}
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/mercadopago_access_token
-        - ${self:custom.ssmParameterArn}/*/mercadopago_access_token
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.lerTokenMercadoPago}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: POST
@@ -35,14 +29,8 @@ getPagamentoStatus:
   iamRoleStatementsInherit: true
   iamRoleStatementsName: aquarela-${self:provider.stage}-getPagStatus
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/mercadopago_access_token
-        - ${self:custom.ssmParameterArn}/*/mercadopago_access_token
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.lerTokenMercadoPago}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: GET
@@ -63,12 +51,7 @@ reconciliarPagamentosPendentes:
   iamRoleStatementsInherit: true
   iamRoleStatementsName: aquarela-${self:provider.stage}-reconcPagPend
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/mercadopago_access_token
-        - ${self:custom.ssmParameterArn}/*/mercadopago_access_token
+    - ${self:custom.iam.lerTokenMercadoPago}
   events:
     - schedule:
         rate: rate(30 minutes)

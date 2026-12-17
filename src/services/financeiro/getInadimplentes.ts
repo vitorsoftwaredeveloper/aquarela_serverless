@@ -1,7 +1,8 @@
 import { MensalidadeRepository } from "../../repositories/mensalidade.repository";
 import { CriancaRepository } from "../../repositories/crianca.repository";
 import { IMensalidade } from "../../types/mensalidades";
-import { ICrianca, IResponsavel } from "../../types/criancas";
+import { IResponsavel } from "../../types/criancas";
+import { idsUnicos, indexarPorId } from "../../utils/colecoes";
 
 export interface IInadimplente {
   mensalidade: IMensalidade;
@@ -15,25 +16,25 @@ export interface IInadimplente {
  * `mensalidade.inadimplenteDesde`. Esta lista filtra só o segundo.
  */
 export const getInadimplentesService = async (): Promise<IInadimplente[]> => {
-  const mensalidades = (await MensalidadeRepository.find(
+  const mensalidades = await MensalidadeRepository.find(
     { inadimplenteDesde: { $ne: null } },
     null,
     { sort: { inadimplenteDesde: 1 } },
-  )) as IMensalidade[];
+  );
 
   if (mensalidades.length === 0) {
     return [];
   }
 
-  const criancaIds = [
-    ...new Set(mensalidades.map((mensalidade) => String(mensalidade.criancaId))),
-  ];
-  const criancas = (await CriancaRepository.find(
-    { _id: { $in: criancaIds } },
-    { nome: 1, responsaveis: 1 },
-  )) as ICrianca[];
-  const criancaById = new Map(
-    criancas.map((crianca) => [String(crianca._id), crianca]),
+  const criancaById = indexarPorId(
+    await CriancaRepository.find(
+      {
+        _id: {
+          $in: idsUnicos(mensalidades.map((item) => item.criancaId)),
+        },
+      },
+      { nome: 1, responsaveis: 1 },
+    ),
   );
 
   return mensalidades.map((mensalidade) => {

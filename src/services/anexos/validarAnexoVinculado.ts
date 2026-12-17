@@ -1,20 +1,16 @@
 import { headObject } from "../../libs/s3";
-import { EscopoAnexo } from "../../types/anexos";
+import { EscopoAnexo, IAnexoReferencia } from "../../types/anexos";
 import { httpError, STATUS_CODE } from "../../utils/errors";
 import { PREFIXO_POR_ESCOPO } from "./anexoConstantes";
 
-export interface IAnexoDeclarado {
-  key: string;
-  contentType: string;
-  tamanho: number;
-}
+type AnexoDeclarado = Omit<IAnexoReferencia, "nome">;
 
 const anexoInvalido = (mensagem: string) =>
   httpError(STATUS_CODE.UNPROCESSABLE_ENTITY, "ANEXO_INVALIDO", mensagem);
 
 export const validarAnexoVinculado = async (
   escopo: EscopoAnexo,
-  anexo: IAnexoDeclarado,
+  anexo: AnexoDeclarado,
 ): Promise<void> => {
   const prefixo = `${PREFIXO_POR_ESCOPO[escopo]}/`;
 
@@ -42,9 +38,9 @@ export const validarAnexoVinculado = async (
 
 export const validarAnexosVinculados = async (
   escopo: EscopoAnexo,
-  anexos: IAnexoDeclarado[],
+  anexos?: AnexoDeclarado[] | null,
 ): Promise<void> => {
-  for (const anexo of anexos) {
+  for (const anexo of anexos ?? []) {
     await validarAnexoVinculado(escopo, anexo);
   }
 };

@@ -114,7 +114,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 | POST | `/usuarios/verificar-email` | admin | Disponibilidade de um e-mail antes do cadastro (`LIVRE`/`RESPONSAVEL_EXISTENTE`/`EM_USO`) |
 | GET | `/me` | todos | Dados do usuário logado + papel |
 
-> **`GET /me` (papel `professor`) inclui `professorId`, resolvido sob demanda.** O schema `usuarios.professorId` nunca é gravado na criação — o backend resolve `professores._id` a partir de `usuarioId` a cada chamada (`getMeService`) e injeta como `professorId` na resposta. Sem essa resolução o campo vem `undefined` e a tela Perfil do professor não mostra o card "Meus dados".
+> **`GET /me` (papel `professor`) inclui `professorId`, resolvido sob demanda.** Não há `professorId` em `usuarios` — o backend resolve `professores._id` a partir de `usuarioId` a cada chamada (`getMeService`) e injeta como `professorId` na resposta. Sem essa resolução o campo vem `undefined` e a tela Perfil do professor não mostra o card "Meus dados".
 
 > **`POST /usuarios` — sem senha no body, senha temporária no retorno.** Body: `{ nome, email, papel, telefone? }` (`nome`≥3, `papel`∈`admin|coordenacao|professor|responsavel`). O backend cria o usuário no **Cognito com senha temporária gerada** (`AdminCreateUser` com `MessageAction: "SUPPRESS"` — **não** manda e-mail de convite), marca `email_verified`, adiciona ao grupo do papel e guarda o `cognitoSub`.
 >
@@ -127,7 +127,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 > **E-mail é a identidade única do sistema** (username do Cognito + índice único em `usuarios.email`, um papel por usuário). Toda gravação valida com `verificarEmailService` (`src/services/usuarios/verificarEmail.ts`), que olha o banco **e** o Cognito (`AdminGetUser`), pegando conta órfã só no Cognito:
 >
 > - `POST /usuarios`, `POST /professores` e troca de e-mail em `PUT /professores/{id}`: qualquer uso existente → `409 EMAIL_IN_USE`. `UsernameExistsException`/`AliasExistsException` do Cognito também viram `409 EMAIL_IN_USE` (cadastro simultâneo).
-> - Responsáveis em `POST /criancas` e responsáveis **novos** em `PUT /criancas/{id}`: e-mail de responsável já cadastrado → vincula (irmãos); e-mail de admin/professor → `409 EMAIL_IN_USE` com `details.email`, **antes** de criar qualquer acesso. Mesmo e-mail em dois responsáveis da mesma criança → `400 EMAIL_DUPLICADO` com `details.email`. Antes de 12/12/2026 o reuso por e-mail não olhava o papel e ligava o responsável à conta do professor sem avisar.
+> - Responsáveis em `POST /criancas` e responsáveis **novos** em `PUT /criancas/{id}`: e-mail de responsável já cadastrado → vincula (irmãos); e-mail de admin/professor → `409 EMAIL_IN_USE` com `details.email`, **antes** de criar qualquer acesso. Mesmo e-mail em dois responsáveis da mesma criança → `400 EMAIL_DUPLICADO` com `details.email`. Antes de 12/12/2026 o reuso por e-mail não olhava o papel e ligava o responsável à conta do professor sem avisar. Se a gravação da criança falhar depois disso (foto no S3, banco), as contas criadas nesta mesma chamada são desfeitas e o e-mail volta a ficar livre.
 >
 > **`POST /usuarios/verificar-email`** — body `{ email, contexto }` (`contexto` ∈ `professor|usuario|responsavel`, e-mail no corpo para não ir a log de URL). Resposta `{ status, papel?, nome? }`: `LIVRE`; `RESPONSAVEL_EXISTENTE` (só com `contexto: "responsavel"` e conta de responsável — o cadastro segue e vincula); `EM_USO` (qualquer outro caso; sem `papel` quando a conta só existe no Cognito). O front usa para avisar no campo enquanto o admin digita; a regra de verdade é a validação nas gravações acima.
 
@@ -141,14 +141,15 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 | GET | `/professores/{id}` | admin/professor* | Detalhe (*só o próprio cadastro) |
 | PUT | `/professores/{id}` | admin/professor* | Atualizar dados/**foto** (*só o próprio cadastro, e sem `email`) |
 | DELETE | `/professores/{id}` | admin | Remover em definitivo (professor + usuário/Cognito vinculado); bloqueado só se for o **único** professor de alguma turma — senão só sai do array `professorIds` |
+| DELETE | `/professores/{id}/foto` | admin/coordenacao | Apagar só a foto (o cadastro permanece); sem foto, responde `204` do mesmo jeito |
 
 > **`POST /professores` — cria o usuário (papel=professor) junto, sem `usuarioId`.** Body: `{ nome, cpf, telefone, email, formacao?, foto? }` — todos obrigatórios exceto `formacao` e `foto`. Mesmo padrão de `POST /usuarios`: o backend cria o usuário no Cognito com senha temporária gerada (`AdminCreateUser`, `MessageAction: "SUPPRESS"`), grupo `professor`, guarda `cognitoSub`, cria o registro em `professores` vinculado (`usuarioId` interno) e retorna **`senhaTemporaria`** no payload (uma única vez, não persistida) — o front mostra num modal para o admin copiar e repassar. Valida CPF por dígitos verificadores (`400`) e e-mail único (`409`). Falha em qualquer etapa faz rollback (usuário no Cognito + registro).
 >
 > **`PUT /professores/{id}` — só `{ nome?, telefone?, email?, formacao?, foto? }`** (`additionalProperties:false`). **Não aceita** trocar `usuarioId` nem `cpf` — enviar esses campos causa `400`.
 >
-> **Professor edita o próprio cadastro (tela Perfil), nunca `email`.** `GET`/`PUT /professores/{id}` aceitam papel `professor` além de `admin` — ownership checado no backend (`professor.usuarioId === requester._id`); pedir o cadastro de outro professor, ou mandar o campo `email` (mesmo com o valor igual ao atual), responde **`403 FORBIDDEN`**. O front (`ProfessorService.getMeuCadastro`/`atualizarMeuCadastro` em `services/professorService.ts`) por isso **nunca inclui `email`** no payload do PUT — o formulário mostra o campo só como leitura. O `_id` do próprio cadastro vem de `GET /me` → `IUsuario.professorId` (`AppUser.professorId` em `types/user.ts`, populado no `AuthContext`).
+> **Professor edita o próprio cadastro (tela Perfil), nunca `email`.** `GET`/`PUT /professores/{id}` aceitam papel `professor` além de `admin` — ownership checado no backend (`professor.usuarioId === requester._id`); pedir o cadastro de outro professor, ou mandar o campo `email` (mesmo com o valor igual ao atual), responde **`403 FORBIDDEN`**. O front (`ProfessoresService.getById`/`update` em `services/professores.ts`) por isso **nunca inclui `email`** no payload do PUT — o formulário mostra o campo só como leitura. O `_id` do próprio cadastro vem de `GET /me` → `IUsuario.professorId` (`AppUser.professorId` em `types/user.ts`, populado no `AuthContext`).
 >
-> **Foto do professor — mesmo mecanismo da foto de criança**, implementado (base64 no corpo, teto de 2MB decodificados, checagem de magic bytes contra o `contentType`, key no bucket `FotosBucket` sob `professores/{professorId}/{uuid}.{ext}`, leitura por `fotoUrl` pré-assinada de 1h) — ver `src/services/shared/fotoUpload.ts` (núcleo genérico reusado por `fotoCrianca.ts` e `fotoProfessor.ts`) e a seção "Crianças" abaixo pro detalhe de validação. `POST` e `PUT /professores/{id}` aceitam o campo opcional `foto: { contentType, base64 }`; toda resposta traz `fotoUrl`. **Tanto admin quanto o próprio professor podem mandar `foto` no `PUT`** — é o mesmo payload que já aceita `nome`/`telefone`/`formacao`. **Não existe endpoint dedicado pra apagar só a foto** (ao contrário de `DELETE /criancas/{id}/foto`) — pra trocar, manda outra `foto` no `PUT`; pra remover sem substituir, hoje não há rota. `DELETE /professores/{id}` apaga a foto do bucket junto com o cadastro (hard delete).
+> **Foto do professor — mesmo mecanismo da foto de criança**, implementado (base64 no corpo, teto de 2MB decodificados, checagem de magic bytes contra o `contentType`, key no bucket `FotosBucket` sob `professores/{professorId}/{uuid}.{ext}`, leitura por `fotoUrl` pré-assinada de 1h) — ver `src/services/shared/fotoUpload.ts` (mesmo núcleo da foto de criança, com o prefixo `professores`) e a seção "Crianças" abaixo pro detalhe de validação. `POST` e `PUT /professores/{id}` aceitam o campo opcional `foto: { contentType, base64 }`; toda resposta traz `fotoUrl`. **Tanto admin quanto o próprio professor podem mandar `foto` no `PUT`** — é o mesmo payload que já aceita `nome`/`telefone`/`formacao`. **Não existe endpoint dedicado pra apagar só a foto** (ao contrário de `DELETE /criancas/{id}/foto`) — pra trocar, manda outra `foto` no `PUT`; pra remover sem substituir, hoje não há rota. `DELETE /professores/{id}` apaga a foto do bucket junto com o cadastro (hard delete).
 
 ### Turmas (CRUD completo + vínculo de crianças)
 | Método | Rota | Papel | Descrição |
@@ -187,7 +188,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 > e `professor` (= `professores[0]`) — só derivados na resposta, não persistidos — pro front
 > antigo não quebrar durante o deploy; somem no release seguinte. Todo ownership por turma
 > passou a usar `professorIds.includes(...)` (`getTurmaById`, `listTurmas`, `listCriancas`,
-> `getCriancaById`, `listAvisos`, `agendaAccess`, `mensagemAccess`). **`planosAula.professorId`
+> `getCriancaById`, `listAvisos`, via `src/services/shared/turmaAccess.ts`). **`planosAula.professorId`
 > muda de significado:** era "o professor da turma" (derivado), agora é o **autor** do plano
 > (o `professorId` de quem criou; admin cai em `turma.professorIds[0]`) — não é mais
 > recalculado se o plano muda de turma. **`DELETE /professores/{id}`** deixa de bloquear por
@@ -254,14 +255,14 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 > entrada nova antes de chegar nessa lógica (OPS-01). Resposta do `PUT` passa
 > a ser **`{ crianca, acessosResponsaveis: [{ nome, email, senhaTemporaria }] }`**,
 > mesmo formato do `POST` — vazio quando a edição não trouxe responsável novo.
-> Front mostra o mesmo modal de senha temporária (`AcessosResponsavelModal`
+> Front mostra o mesmo modal de senha temporária (`CredenciaisModal`
 > em `CriancaStepper.tsx`) nos dois fluxos.
 
 > **`POST /criancas` cria/vincula o acesso dos responsáveis.** Para cada responsável, o backend garante um **usuário papel=responsavel** pelo e-mail: reusa se já existir, senão cria (Cognito + banco, senha temporária). Grava `usuarioId` no responsável embutido e adiciona a criança em `usuarios.criancasVinculadas`. CPF duplicado é checado **antes** de criar acessos (evita usuário órfão). Resposta: **`{ crianca, acessosResponsaveis: [{ nome, email, senhaTemporaria }] }`** — as senhas dos acessos **recém-criados** são entregues **uma vez** ao admin (front mostra em modal). Responsáveis cujo usuário já existia não retornam senha.
 >
 > Como `createCrianca` chama o mesmo fluxo de criação de usuário (Cognito), a function precisa das mesmas `environment.USER_POOL_ID` + permissões IAM (`AdminCreateUser`/`AdminAddUserToGroup`/`AdminGetUser`/`AdminDeleteUser`) que `createUsuario` — configurado em `src/handlers/criancas/functions.yml`.
 >
-> **Valor personalizado (acordo fechado) vs. plano fixo:** `financeiro.valorMensalidade` é sempre obrigatório e é sempre o valor que o admin digitou — o backend não recalcula a partir de `planoId`/`configPrecos` em nenhum momento (`createCriancaService`/`updateCriancaService` gravam `payload.financeiro` como veio). `planoId` é **opcional** e só guarda a referência de qual plano fixo (`GET /config/precos/planos`) foi usado de base, quando foi usado. Omitir `planoId` representa um valor negociado direto com os responsáveis, sem vínculo com nenhum plano — os dois nunca são mandados como se fossem consistentes entre si.
+> **Valor personalizado (acordo fechado) vs. plano fixo:** `financeiro.valorMensalidade` é sempre obrigatório e é sempre o valor que o admin digitou — o backend não recalcula a partir de `planoId`/`configPrecos` em nenhum momento (`createCriancaService`/`updateCriancaService` gravam `payload.financeiro` como veio). `planoId` é **opcional** e só guarda a referência de qual plano fixo (`GET /config/precos/planos`) foi usado de base, quando foi usado. Omitir `planoId` representa um valor negociado direto com os responsáveis, sem vínculo com nenhum plano — os dois nunca são mandados como se fossem consistentes entre si. `planoId` é o `_id` do `configPrecos`, que é o texto fixo `"singleton"` — não é `ObjectId`.
 >
 > `DELETE /criancas/{id}` é **hard delete em cadeia** (irreversível): apaga a criança + toda `AgendaDiaria`/`Mensalidade`/`Pagamento` vinculados; usuários responsáveis são desvinculados (`$pull` em `criancasVinculadas`) e, **para cada um que fica sem nenhuma criança vinculada** (`CriancaRepository.count({ "responsaveis.usuarioId": ... }) === 0`, checado depois do `$pull`), a conta também é apagada em cadeia (Cognito `AdminDeleteUser` + registro em `usuarios`) — mesmo hard delete de `DELETE /usuarios/{id}`, só que automático. Só entra nessa remoção automática **usuário com `papel: "responsavel"`**; conta `admin`/`professor` nunca é apagada por aqui (e, desde 12/12/2026, nem pode ser usada como responsável — ver `EMAIL_IN_USE` acima).
 >
@@ -287,7 +288,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 | GET | `/agenda?criancaId=&data=` | professor/responsavel* | Registro por dia |
 | GET | `/agenda/historico?criancaId=&de=&ate=` | professor/responsavel* | Histórico |
 | GET | `/agenda/frequencia?criancaId=&de=&ate=` | professor/responsavel* | Contagem de presença (`presente`/`falta`/`atrasado`) no período — AG2-09 |
-| POST | `/agenda/{id}/enviar` | professor | Gatilho **"Enviar para os pais"** — dispara a notificação push (ver §Notificações push abaixo). Só a professora da turma (mesma regra de `PUT /agenda/{id}`); **renotifica em toda chamada** ("agenda atualizada" a partir da 2ª), com debounce de 10 min por agenda (`200 { notificado: false, motivo: "DEBOUNCE" }` dentro da janela). Resposta é a agenda com `enviadaEm`/`ultimoEnvioEm`/`enviosCount` + `{ notificado, motivo? }` |
+| POST | `/agenda/{id}/enviar` | professor | Gatilho **"Enviar para os pais"** — dispara a notificação push (ver §Notificações push abaixo). Só a professora da turma (mesma regra de `PUT /agenda/{id}`); **renotifica em toda chamada** ("agenda atualizada" a partir da 2ª), com debounce de 10 min por agenda (`200 { notificado: false, motivo: "DEBOUNCE" }` dentro da janela). É o **único** gatilho de push da agenda: `PUT /agenda/{id}` só grava. Resposta é a agenda com `enviadaEm`/`ultimoEnvioEm`/`enviosCount` + `{ notificado, motivo? }` |
 | DELETE | `/agenda/{id}` | professor | Remover registro do dia. Mesma guarda de `PUT /agenda/{id}` (só a professora da turma; senão `403 FORBIDDEN`); agenda inexistente → `404 NOT_FOUND`. **Hard delete** — registro diário não tem soft delete |
 
 > **AG2-09 — `GET /agenda/frequencia?criancaId=&de=&ate=`** (`src/services/agendas/getFrequenciaAgenda.ts`).
@@ -295,7 +296,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 > ou com data inválida) — diferente de `GET /agenda/historico`, que aceita
 > período opcional; aqui um período sem limite cruzaria com anos já expurgados
 > pelo cron `limparDadosAnoAnterior` sem nenhum aviso. Mesma guarda de acesso
-> de `GET /agenda/historico` (`loadCriancaParaLeituraAgenda`: professor da
+> de `GET /agenda/historico` (`loadCriancaAcessivel`: professor da
 > turma da criança ou responsável pelo próprio filho). Resposta:
 > `{ criancaId, de, ate, presente, falta, atrasado, total }`, contando só dias
 > com `presenca` registrada (agenda anterior ao Épico L, sem esse campo, não
@@ -312,9 +313,8 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 > `createAgenda`/`updateAgenda` chamam `validarAnexosVinculados("agenda", …)`
 > antes de gravar (key forjada/de outro escopo → `422 ANEXO_INVALIDO`).
 > `GET /agenda` e `GET /agenda/historico` devolvem cada anexo já com `url`
-> pré-assinada de leitura (1h, `withAgendaAnexosUrl(s)` em
-> `src/services/agendas/withAgendaAnexosUrl.ts`, mesmo padrão de
-> `withAnexosUrl` em mensagens).
+> pré-assinada de leitura (1h, `withAnexosUrl` em
+> `src/services/shared/arquivos.ts`, o mesmo usado por mensagens).
 >
 > **`PUT /agenda/{id}` substitui por completo os campos opcionais — não é patch parcial.**
 > `updateAgendaService` monta o `$set` sempre com todos os campos (`alimentacao`, `sono`,
@@ -341,9 +341,13 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 > **Cron `limparDadosAnoAnterior`** (`src/handlers/manutencao/`, 1º de janeiro,
 > 00:00 GMT-3 — `cron(0 3 1 1 ? *)` UTC; era `removerAgendasAnoAnterior`,
 > renomeado quando deixou de ser só agenda): expurga, de todas as crianças,
-> tudo que for anterior ao dia 1º de janeiro do ano corrente (UTC) —
+> tudo que for anterior ao dia 1º de janeiro do ano corrente —
 > `agendasDiarias` por `data`, `mensagens` por `createdAt` e `pagamentos`
-> por **`pagoEm`** (só `status: "pago"`). Não é só o ano que passou: qualquer
+> por **`pagoEm`** (só `status: "pago"`). Para mensagens e pagamentos o corte
+> é a meia-noite de **São Paulo** (03:00 UTC), o mesmo fuso do fechamento;
+> `agendasDiarias.data` é data de calendário, então o corte é 00:00 UTC. Ano
+> que já tem `relatoriosAnuais` **não é recalculado**: um pagamento perdido não
+> pode sobrescrever um fechamento pronto. Não é só o ano que passou: qualquer
 > resíduo de anos ainda mais antigos (ex.: cron que falhou) também cai.
 >
 > **Pagamento é filtrado por `pagoEm`, nunca por `createdAt`** — é o mesmo
@@ -421,7 +425,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 | PUT | `/planosAula/{id}` | admin/professor | Atualizar (trocar `turmaId` reatribui `professorId` à nova turma) |
 | DELETE | `/planosAula/{id}` | admin/professor | Remover (hard delete — sem campo `ativo` no schema) |
 
-> Sem GET por id — o front (`PlanosAulaService.getById`) resolve via `list` + filtro em memória. Ownership: professor só cria/edita planos das próprias turmas (reusa `getTurmaByIdService`); admin sem restrição.
+> Sem GET por id — o front (`PlanosAulaService.getById`) resolve via `list` + filtro em memória. Ownership: professor só cria/edita planos das próprias turmas (usa `loadTurmaAcessivel`); admin sem restrição.
 
 ### Avisos (mural)
 | Método | Rota | Papel | Descrição |
@@ -448,7 +452,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 
 ### Financeiro / Pagamentos
 | GET | `/mensalidades?criancaId=&ano=` | responsavel*/admin | Meses pagos/em aberto |
-> Geração de mensalidade: `POST /criancas` já cria, na hora do cadastro, a mensalidade de cada mês do mês corrente até dezembro do ano corrente (`gerarMensalidadesIniciaisService`) — sem isso a criança ficaria sem cobrança até o cron mensal (`gerarMensalidadesDoMes`, dia 1 de cada mês) gerar a competência seguinte. Ambos idempotentes via índice único `{criancaId, ano, mes}`. Mensalidade não é proporcional a cadastro no meio do mês — sempre o valor cheio de `crianca.financeiro.valorMensalidade`.
+> Geração de mensalidade: `POST /criancas` já cria, na hora do cadastro, a mensalidade de cada mês do mês corrente até dezembro do ano corrente (`gerarMensalidadesIniciais`) — sem isso a criança ficaria sem cobrança até o cron mensal (`gerarMensalidadesDoMes`, dia 1 de cada mês) gerar a competência seguinte. Ambos idempotentes via índice único `{criancaId, ano, mes}`. Mensalidade não é proporcional a cadastro no meio do mês — sempre o valor cheio de `crianca.financeiro.valorMensalidade`.
 
 > **Mudança de valor/vencimento propaga (`sincronizarMensalidadesNaoPagas`):** todo `PUT /criancas/{id}` que traz `financeiro` reaplica `valorMensalidade` e `diaVencimento` em **todas as mensalidades da criança que não estão `pago`** (`aberto`, `atrasado`, `cancelado`). Mensalidade `pago` nunca é tocada — é histórico financeiro. Sem isso o cadastro mostrava o valor novo e a tela do responsável continuava cobrando o antigo, porque as competências já existiam com o valor da geração. O `vencimento` é recalculado por competência (`$dateFromParts` com `{ano, mes, diaVencimento}`) e o par `aberto`/`atrasado` é reavaliado contra a nova data (vencimento empurrado para o futuro volta a `aberto`). Pagamentos PIX pendentes dessas mensalidades **com o valor antigo** são apagados — o QR já emitido cobraria o valor errado; pendentes que já batem com o novo valor sobrevivem.
 
@@ -828,7 +832,7 @@ adiciona por cima a quebra por criança e os totais do ano.
   `professorIds = [professorId]`; `professorId` fica derivado somente-leitura por
   um release e some no seguinte.
 - **Todo ponto que compara `turma.professorId === requester.professorId` vira
-  `turma.professorIds.includes(...)`.** Varrer: `services/shared/agendaAccess.ts`,
+  `turma.professorIds.includes(...)`.** Varrer: `services/shared/turmaAccess.ts`,
   `services/turmas/listTurmas.ts`, `services/turmas/listCriancasDaTurma.ts`, os
   services de `planosAula` (create/update/list), o escopo por turma de
   `listAvisos.ts` — e, quando existirem, `mensagens` (K) e `eventos` (M).
@@ -924,7 +928,7 @@ Validar todo payload de entrada antes do service. `ajv-formats` para data/hora/e
 2. Cliente exibe QR e faz polling em `GET /pagamentos/{txid}`.
 3. `POST /webhooks/mercadopago` recebe a confirmação → valida assinatura → marca a mensalidade como **paga** → gera recibo (PDF/HTML) e salva no **S3** → (fase 2) dispara push.
 4. Idempotência: usar `txid`/`payment_id` para evitar dupla baixa.
-5. **Estorno (`status: refunded`):** o mesmo webhook, ao rebuscar o pagamento na API do MercadoPago e encontrar `refunded`, **remove o `pagamento` do banco** e reverte a `mensalidade` vinculada para `aberto` (limpando `mensalidadeId.pagamentoId`) — a competência volta a ser cobrável, um novo PIX pode ser gerado. Ver `src/services/webhooks/processarWebhookMercadoPago.ts`.
+5. **Estorno (`status: refunded`):** o mesmo webhook, ao rebuscar o pagamento na API do MercadoPago e encontrar `refunded`, **remove o `pagamento` do banco** e reverte a `mensalidade` vinculada para `aberto` (limpando `mensalidadeId.pagamentoId`) — a competência volta a ser cobrável, um novo PIX pode ser gerado. Ver `src/services/pagamentos/sincronizarComProvedor.ts`.
 6. **Pagamento pendente já existente:** `POST /pagamentos` para uma mensalidade que já tem cobrança `pendente` responde `409 PAGAMENTO_PENDENTE` (em vez de devolver a cobrança antiga). O front trata isso como qualquer erro genérico de `criarPagamento` — mostra a mensagem da API no modal PIX com o botão "Tentar de novo". **Não confundir com `409 MENSALIDADE_PAGA`**, que é tratado como confirmação (mensalidade já quitada), não como erro.
 7. **Reconciliação de pendências:** um cron (a cada 30 min) consulta o MercadoPago para cobranças `pendente` sem confirmação. A cada consulta sem resolução incrementa `tentativasReconciliacao`; na 2ª tentativa sem sucesso a cobrança pendente é **removida**, liberando o responsável para gerar uma nova (sem erro). Enquanto a cobrança pendente existir, o responsável recebe `PAGAMENTO_PENDENTE` ao tentar gerar outra para a mesma mensalidade.
 

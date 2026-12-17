@@ -1,4 +1,3 @@
-import { db } from "../../libs/mongo";
 import { getMesesDoAno } from "./mesesDoAno";
 
 export interface IBalancoMes {
@@ -9,10 +8,6 @@ export interface IBalancoMes {
   saldo: number;
 }
 
-/**
- * `periodo` aceita `YYYY` (balanço anual, 12 meses) ou `YYYY-MM` (um mês).
- * Sem `periodo`, usa o ano corrente.
- */
 const parsePeriodo = (periodo?: string): { ano: number; mes?: number } => {
   const anoMesMatch = periodo?.match(/^(\d{4})-(\d{2})$/);
   if (anoMesMatch) {
@@ -37,9 +32,7 @@ export const getBalancoService = async (
 ): Promise<IBalancoMes[]> => {
   const { ano, mes } = parsePeriodo(periodo);
 
-  await db();
-
-  const { meses } = await getMesesDoAno(ano);
+  const meses = await getMesesDoAno(ano);
 
   return meses
     .filter((item) => (mes ? item.mes === mes : true))

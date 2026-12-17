@@ -1,4 +1,5 @@
 import { Schema } from "mongoose";
+import { GATILHOS_COBRANCA, STATUS_MENSALIDADE } from "../types/mensalidades";
 
 const CobrancaSchema = new Schema(
   {
@@ -6,7 +7,7 @@ const CobrancaSchema = new Schema(
     canal: { type: String, enum: ["push"], required: true },
     gatilho: {
       type: String,
-      enum: ["dia05", "dia20", "manual"],
+      enum: GATILHOS_COBRANCA,
       required: true,
     },
   },
@@ -27,7 +28,7 @@ export const MensalidadeSchema = new Schema(
     vencimento: { type: Date, required: true },
     status: {
       type: String,
-      enum: ["aberto", "pago", "atrasado", "cancelado"],
+      enum: STATUS_MENSALIDADE,
       default: "aberto",
       index: true,
     },

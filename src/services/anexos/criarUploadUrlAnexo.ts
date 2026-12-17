@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { createPresignedUploadUrl } from "../../libs/s3";
 import {
   EscopoAnexo,
+  EXTENSAO_POR_TIPO,
   ICriarUploadUrlAnexoPayload,
   ICriarUploadUrlAnexoResponse,
   TipoAnexo,
@@ -9,12 +10,11 @@ import {
 import { httpError, STATUS_CODE } from "../../utils/errors";
 import {
   ANEXO_TAMANHO_MAXIMO_BYTES,
-  EXTENSAO_POR_TIPO,
   PREFIXO_POR_ESCOPO,
   isTipoAnexoPermitido,
 } from "./anexoConstantes";
 
-export const ANEXO_UPLOAD_URL_EXPIRA_EM_SEGUNDOS = 5 * 60;
+const ANEXO_UPLOAD_URL_EXPIRA_EM_SEGUNDOS = 5 * 60;
 
 export const buildAnexoKey = (
   escopo: EscopoAnexo,

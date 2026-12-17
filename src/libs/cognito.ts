@@ -1,8 +1,6 @@
 import {
   AdminCreateUserCommand,
   AdminDeleteUserCommand,
-  AdminDisableUserCommand,
-  AdminEnableUserCommand,
   AdminSetUserPasswordCommand,
   AdminUpdateUserAttributesCommand,
   AdminAddUserToGroupCommand,
@@ -11,7 +9,7 @@ import {
   CognitoIdentityProviderClient,
 } from "@aws-sdk/client-cognito-identity-provider";
 import { randomUUID } from "crypto";
-import { httpError, STATUS_CODE } from "../utils/errors";
+import { emailEmUsoError } from "../utils/errors";
 import { Role } from "../types/auth";
 
 let cognitoClient: CognitoIdentityProviderClient | null = null;
@@ -88,12 +86,8 @@ export const createCognitoUser = async (
   }
 };
 
-export const emailEmUsoError = () =>
-  httpError(
-    STATUS_CODE.CONFLICT,
-    "EMAIL_IN_USE",
-    "Já existe um usuário com este email.",
-  );
+const isUserNotFound = (error: unknown): boolean =>
+  (error as { name?: string }).name === "UserNotFoundException";
 
 export const cognitoUserExists = async (email: string): Promise<boolean> => {
   const cognito = createCognitoClient();
@@ -106,9 +100,7 @@ export const cognitoUserExists = async (email: string): Promise<boolean> => {
     );
     return true;
   } catch (error) {
-    if ((error as { name?: string }).name === "UserNotFoundException") {
-      return false;
-    }
+    if (isUserNotFound(error)) return false;
     throw error;
   }
 };
@@ -118,8 +110,6 @@ export const changeCognitoUserGroup = async (
   papelAnterior: Role,
   papelNovo: Role,
 ): Promise<void> => {
-  if (papelAnterior === papelNovo) return;
-
   const cognito = createCognitoClient();
   const userPoolId = process.env.USER_POOL_ID as string;
 
@@ -139,34 +129,18 @@ export const changeCognitoUserGroup = async (
   );
 };
 
-export const disableCognitoUser = async (email: string): Promise<void> => {
-  const cognito = createCognitoClient();
-  await cognito.send(
-    new AdminDisableUserCommand({
-      UserPoolId: process.env.USER_POOL_ID as string,
-      Username: email,
-    }),
-  );
-};
-
-export const enableCognitoUser = async (email: string): Promise<void> => {
-  const cognito = createCognitoClient();
-  await cognito.send(
-    new AdminEnableUserCommand({
-      UserPoolId: process.env.USER_POOL_ID as string,
-      Username: email,
-    }),
-  );
-};
-
 export const removeCognitoUser = async (email: string): Promise<void> => {
   const cognito = createCognitoClient();
-  await cognito.send(
-    new AdminDeleteUserCommand({
-      UserPoolId: process.env.USER_POOL_ID as string,
-      Username: email,
-    }),
-  );
+  try {
+    await cognito.send(
+      new AdminDeleteUserCommand({
+        UserPoolId: process.env.USER_POOL_ID as string,
+        Username: email,
+      }),
+    );
+  } catch (error) {
+    if (!isUserNotFound(error)) throw error;
+  }
 };
 
 export const adminSetUserPassword = async (

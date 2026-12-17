@@ -5,7 +5,7 @@ import { httpError, STATUS_CODE } from "../utils/errors";
 const ajv = new Ajv({ allErrors: true, strict: false });
 addFormats(ajv);
 
-export const parseRequestBody = (body: string | null | undefined): any => {
+const parseRequestBody = (body: string | null | undefined): any => {
   if (!body) {
     throw httpError(
       STATUS_CODE.BAD_REQUEST,
@@ -23,8 +23,9 @@ export const parseRequestBody = (body: string | null | undefined): any => {
 
 export const validateBody = <T>(
   schema: JSONSchemaType<T>,
-  data: unknown,
+  body: string | null | undefined,
 ): T => {
+  const data = parseRequestBody(body);
   const validateFn = ajv.compile<T>(schema);
   const valid = validateFn(data);
 
@@ -38,4 +39,26 @@ export const validateBody = <T>(
   }
 
   return data as T;
+};
+
+const listaEmPortugues = new Intl.ListFormat("pt-BR");
+
+export const requireQuery = <K extends string>(
+  query: Record<string, string | undefined> | null | undefined,
+  ...obrigatorios: K[]
+): Record<string, string | undefined> & Record<K, string> => {
+  const parametros = query ?? {};
+
+  if (obrigatorios.some((nome) => !parametros[nome])) {
+    const nomes = listaEmPortugues.format(obrigatorios);
+    throw httpError(
+      STATUS_CODE.BAD_REQUEST,
+      "BAD_REQUEST",
+      obrigatorios.length === 1
+        ? `Parâmetro ${nomes} é obrigatório.`
+        : `Parâmetros ${nomes} são obrigatórios.`,
+    );
+  }
+
+  return parametros as Record<string, string | undefined> & Record<K, string>;
 };

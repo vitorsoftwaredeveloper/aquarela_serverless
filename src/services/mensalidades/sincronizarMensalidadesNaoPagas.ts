@@ -1,26 +1,23 @@
-import { db } from "../../libs/mongo";
 import { MensalidadeRepository } from "../../repositories/mensalidade.repository";
 import { PagamentoRepository } from "../../repositories/pagamento.repository";
 import { IFinanceiroCrianca } from "../../types/criancas";
-import { IMensalidade } from "../../types/mensalidades";
+import { STATUS_EM_ABERTO } from "../../types/mensalidades";
 
 export const sincronizarMensalidadesNaoPagas = async (
   criancaId: string,
   financeiro: IFinanceiroCrianca,
 ): Promise<number> => {
-  await db();
+  const filtroNaoPagas = { criancaId, status: { $ne: "pago" } };
 
-  const filtroNaoPagas = { criancaId, status: { $ne: "pago" as const } };
-
-  const naoPagas = (await MensalidadeRepository.find(filtroNaoPagas, {
+  const naoPagas = await MensalidadeRepository.find(filtroNaoPagas, {
     _id: 1,
-  })) as Pick<IMensalidade, "_id">[];
+  });
 
   if (naoPagas.length === 0) return 0;
 
   const agora = new Date();
 
-  await MensalidadeRepository.model.updateMany(
+  await MensalidadeRepository.updateMany(
     filtroNaoPagas,
     [
       {
@@ -39,7 +36,7 @@ export const sincronizarMensalidadesNaoPagas = async (
         $set: {
           status: {
             $cond: [
-              { $in: ["$status", ["aberto", "atrasado"]] },
+              { $in: ["$status", STATUS_EM_ABERTO] },
               {
                 $cond: [{ $lt: ["$vencimento", agora] }, "atrasado", "aberto"],
               },
@@ -52,7 +49,7 @@ export const sincronizarMensalidadesNaoPagas = async (
     { updatePipeline: true },
   );
 
-  await PagamentoRepository.model.deleteMany({
+  await PagamentoRepository.deleteMany({
     mensalidadeId: { $in: naoPagas.map((mensalidade) => mensalidade._id) },
     status: { $ne: "pago" },
     valor: { $ne: financeiro.valorMensalidade },

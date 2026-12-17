@@ -1,13 +1,12 @@
 import { enviarAgendaService } from "../../../src/services/agendas/enviarAgenda";
 import { AgendaRepository } from "../../../src/repositories/agenda.repository";
-import { loadCriancaDaTurmaDoProfessor } from "../../../src/services/shared/agendaAccess";
+import { loadCriancaDaTurmaDoProfessor } from "../../../src/services/shared/criancaAccess";
 import { enviarNotificacao } from "../../../src/services/notificacoes/enviarNotificacao";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/agenda.repository", () => ({
   AgendaRepository: { findById: jest.fn(), updateOne: jest.fn() },
 }));
-jest.mock("../../../src/services/shared/agendaAccess", () => ({
+jest.mock("../../../src/services/shared/criancaAccess", () => ({
   loadCriancaDaTurmaDoProfessor: jest.fn(),
 }));
 jest.mock("../../../src/services/notificacoes/enviarNotificacao", () => ({

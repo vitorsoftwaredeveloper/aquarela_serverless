@@ -6,10 +6,8 @@ import { MensalidadeRepository } from "../../../src/repositories/mensalidade.rep
 import { PagamentoRepository } from "../../../src/repositories/pagamento.repository";
 import { UsuarioRepository } from "../../../src/repositories/usuario.repository";
 import { removeUsuarioService } from "../../../src/services/usuarios/removeUsuario";
-import { removerAnexosDoBucket } from "../../../src/services/mensagens/anexosCleanup";
-import { removerFotoDoBucket } from "../../../src/services/shared/fotoCrianca";
+import { deleteObject, getFotosBucket } from "../../../src/libs/s3";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/crianca.repository", () => ({
   CriancaRepository: {
     findById: jest.fn(),
@@ -18,32 +16,27 @@ jest.mock("../../../src/repositories/crianca.repository", () => ({
   },
 }));
 jest.mock("../../../src/repositories/agenda.repository", () => ({
-  AgendaRepository: { model: { deleteMany: jest.fn() } },
+  AgendaRepository: { deleteMany: jest.fn() },
 }));
 jest.mock("../../../src/repositories/mensagem.repository", () => ({
-  MensagemRepository: { find: jest.fn(), model: { deleteMany: jest.fn() } },
+  MensagemRepository: { find: jest.fn(), deleteMany: jest.fn() },
 }));
 jest.mock("../../../src/repositories/mensalidade.repository", () => ({
-  MensalidadeRepository: { model: { deleteMany: jest.fn() } },
+  MensalidadeRepository: { deleteMany: jest.fn() },
 }));
 jest.mock("../../../src/repositories/pagamento.repository", () => ({
-  PagamentoRepository: { model: { deleteMany: jest.fn() } },
+  PagamentoRepository: { deleteMany: jest.fn() },
 }));
 jest.mock("../../../src/repositories/usuario.repository", () => ({
   UsuarioRepository: {
-    model: { updateMany: jest.fn() },
+    updateMany: jest.fn(),
     findById: jest.fn(),
   },
 }));
 jest.mock("../../../src/services/usuarios/removeUsuario", () => ({
   removeUsuarioService: jest.fn(),
 }));
-jest.mock("../../../src/services/mensagens/anexosCleanup", () => ({
-  removerAnexosDoBucket: jest.fn(),
-}));
-jest.mock("../../../src/services/shared/fotoCrianca", () => ({
-  removerFotoDoBucket: jest.fn(),
-}));
+jest.mock("../../../src/libs/s3");
 
 const crianca = {
   _id: "crianca-1",
@@ -56,6 +49,7 @@ describe("removeCriancaService", () => {
     jest.clearAllMocks();
     (CriancaRepository.findById as jest.Mock).mockResolvedValue(crianca);
     (MensagemRepository.find as jest.Mock).mockResolvedValue([]);
+    (getFotosBucket as jest.Mock).mockReturnValue("bucket");
     (CriancaRepository.count as jest.Mock).mockResolvedValue(0);
   });
 
@@ -66,22 +60,22 @@ describe("removeCriancaService", () => {
       statusCode: 404,
       code: "NOT_FOUND",
     });
-    expect(MensagemRepository.model.deleteMany).not.toHaveBeenCalled();
+    expect(MensagemRepository.deleteMany).not.toHaveBeenCalled();
   });
 
   it("apaga em cadeia agenda, mensalidades, pagamentos e mensagens da criança", async () => {
     await removeCriancaService("crianca-1");
 
-    expect(AgendaRepository.model.deleteMany).toHaveBeenCalledWith({
+    expect(AgendaRepository.deleteMany).toHaveBeenCalledWith({
       criancaId: "crianca-1",
     });
-    expect(MensalidadeRepository.model.deleteMany).toHaveBeenCalledWith({
+    expect(MensalidadeRepository.deleteMany).toHaveBeenCalledWith({
       criancaId: "crianca-1",
     });
-    expect(PagamentoRepository.model.deleteMany).toHaveBeenCalledWith({
+    expect(PagamentoRepository.deleteMany).toHaveBeenCalledWith({
       criancaId: "crianca-1",
     });
-    expect(MensagemRepository.model.deleteMany).toHaveBeenCalledWith({
+    expect(MensagemRepository.deleteMany).toHaveBeenCalledWith({
       criancaId: "crianca-1",
     });
     expect(CriancaRepository.deleteOne).toHaveBeenCalledWith({
@@ -89,37 +83,65 @@ describe("removeCriancaService", () => {
     });
   });
 
-  it("remove do bucket a foto da criança e os anexos de cada mensagem dela", async () => {
-    const mensagens = [
+  it("remove do bucket a foto da criança e os anexos das mensagens apagadas", async () => {
+    let mensagens = [
       { _id: "msg-1", anexos: [{ key: "mensagens/a.pdf" }] },
       { _id: "msg-2", anexos: [{ key: "mensagens/b.png" }] },
     ];
-    (MensagemRepository.find as jest.Mock).mockResolvedValue(mensagens);
-
-    await removeCriancaService("crianca-1");
-
-    expect(removerFotoDoBucket).toHaveBeenCalledWith(crianca.foto);
-    expect(removerAnexosDoBucket).toHaveBeenCalledTimes(2);
-    expect(removerAnexosDoBucket).toHaveBeenCalledWith(mensagens[0].anexos);
-    expect(removerAnexosDoBucket).toHaveBeenCalledWith(mensagens[1].anexos);
-  });
-
-  it("busca as mensagens antes de apagá-las, para não perder os anexos a limpar", async () => {
-    const chamadas: string[] = [];
-    (MensagemRepository.find as jest.Mock).mockImplementation(async () => {
-      chamadas.push("find");
-      return [];
-    });
-    (MensagemRepository.model.deleteMany as jest.Mock).mockImplementation(
+    (MensagemRepository.find as jest.Mock).mockImplementation(
+      async () => mensagens,
+    );
+    (MensagemRepository.deleteMany as jest.Mock).mockImplementation(
       async () => {
-        chamadas.push("deleteMany");
+        mensagens = [];
       },
     );
 
     await removeCriancaService("crianca-1");
 
-    expect(chamadas.indexOf("find")).toBeLessThan(
-      chamadas.indexOf("deleteMany"),
-    );
+    const keys = (deleteObject as jest.Mock).mock.calls.map(([key]) => key);
+    expect(keys.sort()).toEqual([
+      "criancas/crianca-1/a.jpg",
+      "mensagens/a.pdf",
+      "mensagens/b.png",
+    ]);
+  });
+
+  describe("acesso dos responsáveis", () => {
+    beforeEach(() => {
+      (CriancaRepository.findById as jest.Mock).mockResolvedValue({
+        ...crianca,
+        responsaveis: [{ usuarioId: "usuario-1" }],
+      });
+      (UsuarioRepository.findById as jest.Mock).mockResolvedValue({
+        _id: "usuario-1",
+        papel: "responsavel",
+      });
+    });
+
+    it("remove a conta de quem não tem outra criança", async () => {
+      await removeCriancaService("crianca-1");
+
+      expect(removeUsuarioService).toHaveBeenCalledWith("usuario-1");
+    });
+
+    it("mantém a conta de quem ainda é responsável por outra criança", async () => {
+      (CriancaRepository.count as jest.Mock).mockResolvedValue(1);
+
+      await removeCriancaService("crianca-1");
+
+      expect(removeUsuarioService).not.toHaveBeenCalled();
+    });
+
+    it("mantém a conta vinculada que não é de responsável", async () => {
+      (UsuarioRepository.findById as jest.Mock).mockResolvedValue({
+        _id: "usuario-1",
+        papel: "professor",
+      });
+
+      await removeCriancaService("crianca-1");
+
+      expect(removeUsuarioService).not.toHaveBeenCalled();
+    });
   });
 });

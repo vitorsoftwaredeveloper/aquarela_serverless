@@ -11,7 +11,7 @@ export const STATUS_CODE = {
   INTERNAL_SERVER_ERROR: 500,
 };
 
-export const DUPLICATE_KEY_ERROR_CODE = 11000;
+const DUPLICATE_KEY_ERROR_CODE = 11000;
 
 export interface HttpErrorShape {
   statusCode: number;
@@ -44,3 +44,22 @@ export const httpError = (
   message: string,
   details?: unknown,
 ): HttpError => new HttpError(statusCode, code, message, details);
+
+export const emailEmUsoError = (): HttpError =>
+  httpError(
+    STATUS_CODE.CONFLICT,
+    "EMAIL_IN_USE",
+    "Já existe um usuário com este email.",
+  );
+
+export const isDuplicateKeyError = (error: unknown): boolean =>
+  (error as { code?: unknown } | null)?.code === DUPLICATE_KEY_ERROR_CODE;
+
+export const exigirEncontrado = <T>(
+  registro: T | null | undefined,
+  mensagem: string,
+  code = "NOT_FOUND",
+): T => {
+  if (!registro) throw httpError(STATUS_CODE.NOT_FOUND, code, mensagem);
+  return registro;
+};

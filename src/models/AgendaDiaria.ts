@@ -1,15 +1,17 @@
 import { Schema } from "mongoose";
+import { AnexoSchema } from "./Anexo";
+import { ACEITACOES, HUMORES, REFEICOES, STATUS_PRESENCA, STATUS_TAREFA_CASA, TIPOS_INTERCORRENCIA } from "../types/agendas";
 
 const AlimentacaoItemSchema = new Schema(
   {
     refeicao: {
       type: String,
-      enum: ["cafe", "almoco", "lanche", "janta"],
+      enum: REFEICOES,
       required: true,
     },
     aceitacao: {
       type: String,
-      enum: ["tudo", "parte", "recusou"],
+      enum: ACEITACOES,
       required: true,
     },
     obs: { type: String },
@@ -47,7 +49,7 @@ const IntercorrenciaSchema = new Schema(
   {
     tipo: {
       type: String,
-      enum: ["febre", "queda", "doenca", "outro"],
+      enum: TIPOS_INTERCORRENCIA,
       required: true,
     },
     descricao: { type: String, required: true },
@@ -61,7 +63,7 @@ const TarefaCasaSchema = new Schema(
   {
     status: {
       type: String,
-      enum: ["feito", "nao_feito", "incompleto"],
+      enum: STATUS_TAREFA_CASA,
       required: true,
     },
     observacao: { type: String },
@@ -73,21 +75,11 @@ const PresencaSchema = new Schema(
   {
     status: {
       type: String,
-      enum: ["presente", "falta", "atrasado"],
+      enum: STATUS_PRESENCA,
       required: true,
     },
     horaChegada: { type: String },
     justificativa: { type: String },
-  },
-  { _id: false },
-);
-
-const AnexoAgendaSchema = new Schema(
-  {
-    key: { type: String, required: true },
-    nome: { type: String, required: true },
-    contentType: { type: String, required: true },
-    tamanho: { type: Number, required: true },
   },
   { _id: false },
 );
@@ -112,7 +104,7 @@ export const AgendaDiariaSchema = new Schema(
     atividades: { type: [String], default: [] },
     humor: {
       type: String,
-      enum: ["feliz", "tranquilo", "neutro", "choroso"],
+      enum: HUMORES,
     },
     higiene: { type: HigieneSchema },
     medicacoesAdministradas: { type: [MedicacaoAdministradaSchema], default: [] },
@@ -120,7 +112,7 @@ export const AgendaDiariaSchema = new Schema(
     observacoes: { type: String },
     tarefaCasa: { type: TarefaCasaSchema },
     presenca: { type: PresencaSchema },
-    anexos: { type: [AnexoAgendaSchema], default: [] },
+    anexos: { type: [AnexoSchema], default: [] },
     enviadaEm: { type: Date, default: null },
     ultimoEnvioEm: { type: Date, default: null },
     enviosCount: { type: Number, default: 0 },
@@ -128,6 +120,5 @@ export const AgendaDiariaSchema = new Schema(
   { timestamps: true },
 );
 
-// Um registro por criança/dia; índice desc para o histórico por período.
 AgendaDiariaSchema.index({ criancaId: 1, data: 1 }, { unique: true });
 AgendaDiariaSchema.index({ criancaId: 1, data: -1 });

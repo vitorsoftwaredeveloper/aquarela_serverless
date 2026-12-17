@@ -1,53 +1,105 @@
-import { Schema, Model, model, models } from "mongoose";
+import {
+  DeleteResult,
+  Model,
+  PipelineStage,
+  Schema,
+  UpdateResult,
+  model,
+  models,
+} from "mongoose";
 import { db } from "../libs/mongo";
+
+export type Filtro = Record<string, any>;
+export type Opcoes = Record<string, any>;
+export type AtualizacaoEmLote = {
+  updateOne: { filter: Filtro; update: Filtro };
+};
+export type Projecao = Record<string, 0 | 1> | null;
 
 export function createInstanceMongoose<T>(
   modelName: string,
-  schema: Schema<T>,
+  schema: Schema<any>,
 ) {
-  const mongooseModel: Model<T> =
-    (models[modelName] as Model<T>) || model<T>(modelName, schema);
+  const mongooseModel: Model<any> =
+    models[modelName] || model(modelName, schema);
 
   return {
-    model: mongooseModel,
-    insertOne: async (data: any, options?: any) => {
+    insertOne: async (data: Filtro, options?: Opcoes): Promise<T> => {
       await db();
-
-      const document = new mongooseModel(data);
-      return await document.save({ ...options });
+      const document = await new mongooseModel(data).save({ ...options });
+      return document.toObject() as T;
     },
-    updateOne: async (filter: any, data: any, options?: any) => {
+    updateOne: async (
+      filter: Filtro,
+      data: Filtro,
+      options?: Opcoes,
+    ): Promise<UpdateResult> => {
       await db();
-      return await mongooseModel.updateOne(filter, data, { ...options });
+      return mongooseModel.updateOne(filter, data, { ...options });
     },
-    findOne: async (filter: any, projection?: any, options?: any) => {
+    updateMany: async (
+      filter: Filtro,
+      data: Filtro | Filtro[],
+      options?: Opcoes,
+    ): Promise<UpdateResult> => {
       await db();
-      return await mongooseModel.findOne(filter, projection, {
+      return mongooseModel.updateMany(filter, data, { ...options });
+    },
+    bulkWrite: async (operacoes: AtualizacaoEmLote[]) => {
+      await db();
+      return mongooseModel.bulkWrite(operacoes);
+    },
+    findOne: async (
+      filter: Filtro,
+      projection?: Projecao,
+    ): Promise<T | null> => {
+      await db();
+      return mongooseModel.findOne(filter, projection, {
+        lean: true,
+      }) as unknown as Promise<T | null>;
+    },
+    find: async (
+      filter: Filtro,
+      projection?: Projecao,
+      options?: Opcoes,
+    ): Promise<T[]> => {
+      await db();
+      return mongooseModel.find(filter, projection, {
         ...options,
         lean: true,
-      });
+      }) as unknown as Promise<T[]>;
     },
-    find: async (filter: any, projection?: any, options?: any) => {
+    findById: async (
+      id: unknown,
+      projection?: Projecao,
+    ): Promise<T | null> => {
       await db();
-      return await mongooseModel.find(filter, projection, {
-        ...options,
+      return mongooseModel.findById(id, projection, {
         lean: true,
-      });
+      }) as unknown as Promise<T | null>;
     },
-    findById: async (id: any, projection?: any, options?: any) => {
+    aggregate: async <R>(pipeline: PipelineStage[]): Promise<R[]> => {
       await db();
-      return await mongooseModel.findById(id, projection, {
-        ...options,
-        lean: true,
-      });
+      return mongooseModel.aggregate<R>(pipeline);
     },
-    deleteOne: async (filter: any, options?: any) => {
+    distinct: async <V>(campo: string): Promise<V[]> => {
       await db();
-      return await mongooseModel.deleteOne(filter, { ...options });
+      return mongooseModel.distinct(campo) as unknown as Promise<V[]>;
     },
-    count: async (filter: any, options?: any) => {
+    deleteOne: async (
+      filter: Filtro,
+      options?: Opcoes,
+    ): Promise<DeleteResult> => {
       await db();
-      return await mongooseModel.countDocuments(filter, { ...options });
+      return mongooseModel.deleteOne(filter, { ...options });
+    },
+    deleteMany: async (filter: Filtro): Promise<DeleteResult> => {
+      await db();
+      return mongooseModel.deleteMany(filter);
+    },
+    count: async (filter: Filtro): Promise<number> => {
+      await db();
+      return mongooseModel.countDocuments(filter);
     },
   };
 }

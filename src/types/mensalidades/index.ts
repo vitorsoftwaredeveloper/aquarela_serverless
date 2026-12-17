@@ -1,6 +1,10 @@
-export type StatusMensalidade = "aberto" | "pago" | "atrasado" | "cancelado";
+export const STATUS_MENSALIDADE = ["aberto", "pago", "atrasado", "cancelado"] as const;
+export type StatusMensalidade = (typeof STATUS_MENSALIDADE)[number];
 
-export type GatilhoCobranca = "dia05" | "dia20" | "manual";
+export const STATUS_EM_ABERTO: StatusMensalidade[] = ["aberto", "atrasado"];
+
+export const GATILHOS_COBRANCA = ["dia05", "dia20", "manual"] as const;
+export type GatilhoCobranca = (typeof GATILHOS_COBRANCA)[number];
 
 export interface ICobranca {
   enviadaEm: Date;

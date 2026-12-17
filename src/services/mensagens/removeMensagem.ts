@@ -1,25 +1,17 @@
 import { isGestao } from "../../types/auth";
 import { MensagemRepository } from "../../repositories/mensagem.repository";
-import { IMensagem } from "../../types/mensagens";
 import { IUsuario } from "../../types/usuarios";
-import { httpError, STATUS_CODE } from "../../utils/errors";
-import { removerAnexosDoBucket } from "./anexosCleanup";
+import { exigirEncontrado, httpError, STATUS_CODE } from "../../utils/errors";
+import { removerArquivos } from "../shared/arquivos";
 
 export const removeMensagemService = async (
   requester: IUsuario,
   mensagemId: string,
 ): Promise<void> => {
-  const mensagem = (await MensagemRepository.findById(
-    mensagemId,
-  )) as IMensagem | null;
-
-  if (!mensagem) {
-    throw httpError(
-      STATUS_CODE.NOT_FOUND,
-      "NOT_FOUND",
-      "Mensagem não encontrada.",
-    );
-  }
+  const mensagem = exigirEncontrado(
+    await MensagemRepository.findById(mensagemId),
+    "Mensagem não encontrada.",
+  );
 
   if (
     !isGestao(requester.papel) &&
@@ -33,5 +25,5 @@ export const removeMensagemService = async (
   }
 
   await MensagemRepository.deleteOne({ _id: mensagemId });
-  await removerAnexosDoBucket(mensagem.anexos);
+  await removerArquivos(mensagem.anexos);
 };

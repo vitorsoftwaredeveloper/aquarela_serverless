@@ -1,18 +1,18 @@
 import { listCriancasDaTurmaService } from "../../../src/services/turmas/listCriancasDaTurma";
 import { CriancaRepository } from "../../../src/repositories/crianca.repository";
 import { AgendaRepository } from "../../../src/repositories/agenda.repository";
-import { getTurmaByIdService } from "../../../src/services/turmas/getTurmaById";
+import { loadTurmaAcessivel } from "../../../src/services/shared/turmaAccess";
 
 jest.mock("../../../src/repositories/crianca.repository");
 jest.mock("../../../src/repositories/agenda.repository");
-jest.mock("../../../src/services/turmas/getTurmaById");
+jest.mock("../../../src/services/shared/turmaAccess");
 
 const requester = { _id: "admin-1", papel: "admin" } as any;
 
 describe("listCriancasDaTurmaService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (getTurmaByIdService as jest.Mock).mockResolvedValue({ _id: "turma-1" });
+    (loadTurmaAcessivel as jest.Mock).mockResolvedValue({ _id: "turma-1" });
   });
 
   it("marca agendaRegistradaHoje=true só para crianças com agenda de hoje", async () => {

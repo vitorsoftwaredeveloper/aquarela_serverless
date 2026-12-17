@@ -1,4 +1,5 @@
-export type PlataformaDispositivo = "android" | "ios" | "web" | "desktop";
+export const PLATAFORMAS_DISPOSITIVO = ["android", "ios", "web", "desktop"] as const;
+export type PlataformaDispositivo = (typeof PLATAFORMAS_DISPOSITIVO)[number];
 
 export interface IDispositivo {
   _id: string;

@@ -1,6 +1,6 @@
 import { MensalidadeRepository } from "../../repositories/mensalidade.repository";
 import { IFinanceiroCrianca } from "../../types/criancas";
-import { DUPLICATE_KEY_ERROR_CODE } from "../../utils/errors";
+import { isDuplicateKeyError } from "../../utils/errors";
 
 /**
  * Insere a mensalidade de {criancaId, ano, mes} se ainda não existir —
@@ -27,8 +27,8 @@ export const criarMensalidadeSeNaoExiste = async (
       status: "aberto",
     });
     return true;
-  } catch (error: any) {
-    if (error.code === DUPLICATE_KEY_ERROR_CODE) return false;
+  } catch (error) {
+    if (isDuplicateKeyError(error)) return false;
     throw error;
   }
 };

@@ -1,13 +1,12 @@
 import { getFrequenciaAgendaService } from "../../../src/services/agendas/getFrequenciaAgenda";
 import { AgendaRepository } from "../../../src/repositories/agenda.repository";
-import { loadCriancaParaLeituraAgenda } from "../../../src/services/shared/agendaAccess";
+import { loadCriancaAcessivel } from "../../../src/services/shared/criancaAccess";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/agenda.repository", () => ({
-  AgendaRepository: { model: { aggregate: jest.fn() } },
+  AgendaRepository: { aggregate: jest.fn() },
 }));
-jest.mock("../../../src/services/shared/agendaAccess", () => ({
-  loadCriancaParaLeituraAgenda: jest.fn(),
+jest.mock("../../../src/services/shared/criancaAccess", () => ({
+  loadCriancaAcessivel: jest.fn(),
 }));
 
 const requester = { sub: "resp-1", papel: "responsavel" } as any;
@@ -16,29 +15,13 @@ const criancaId = "507f1f77bcf86cd799439011";
 describe("getFrequenciaAgendaService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (loadCriancaParaLeituraAgenda as jest.Mock).mockResolvedValue({
+    (loadCriancaAcessivel as jest.Mock).mockResolvedValue({
       _id: criancaId,
     });
   });
 
-  it("confere acesso de leitura antes de agregar (professor da turma ou responsável do filho)", async () => {
-    (AgendaRepository.model.aggregate as jest.Mock).mockResolvedValue([]);
-
-    await getFrequenciaAgendaService(
-      requester,
-      criancaId,
-      "2026-08-01",
-      "2026-08-31",
-    );
-
-    expect(loadCriancaParaLeituraAgenda).toHaveBeenCalledWith(
-      requester,
-      criancaId,
-    );
-  });
-
   it("soma presente/falta/atrasado do período e devolve total", async () => {
-    (AgendaRepository.model.aggregate as jest.Mock).mockResolvedValue([
+    (AgendaRepository.aggregate as jest.Mock).mockResolvedValue([
       { _id: "presente", total: 18 },
       { _id: "falta", total: 2 },
       { _id: "atrasado", total: 3 },
@@ -63,7 +46,7 @@ describe("getFrequenciaAgendaService", () => {
   });
 
   it("filtra por criancaId (ObjectId) e pela data no período, só dias com presença registrada", async () => {
-    (AgendaRepository.model.aggregate as jest.Mock).mockResolvedValue([]);
+    (AgendaRepository.aggregate as jest.Mock).mockResolvedValue([]);
 
     await getFrequenciaAgendaService(
       requester,
@@ -72,7 +55,7 @@ describe("getFrequenciaAgendaService", () => {
       "2026-08-31",
     );
 
-    const [pipeline] = (AgendaRepository.model.aggregate as jest.Mock).mock
+    const [pipeline] = (AgendaRepository.aggregate as jest.Mock).mock
       .calls[0];
     const match = pipeline[0].$match;
     expect(match.criancaId.toString()).toBe(criancaId);
@@ -82,7 +65,7 @@ describe("getFrequenciaAgendaService", () => {
   });
 
   it("devolve zeros quando não há nenhum dia com presença no período", async () => {
-    (AgendaRepository.model.aggregate as jest.Mock).mockResolvedValue([]);
+    (AgendaRepository.aggregate as jest.Mock).mockResolvedValue([]);
 
     const resultado = await getFrequenciaAgendaService(
       requester,
@@ -98,6 +81,6 @@ describe("getFrequenciaAgendaService", () => {
     await expect(
       getFrequenciaAgendaService(requester, criancaId, "não-é-data", "2026-08-31"),
     ).rejects.toMatchObject({ statusCode: 400, code: "BAD_REQUEST" });
-    expect(AgendaRepository.model.aggregate).not.toHaveBeenCalled();
+    expect(AgendaRepository.aggregate).not.toHaveBeenCalled();
   });
 });

@@ -1,39 +1,22 @@
+import { EventoRepository } from "../../repositories/evento.repository";
 import { isGestao } from "../../types/auth";
-import { TurmaRepository } from "../../repositories/turma.repository";
 import { IEvento } from "../../types/eventos";
 import { IUsuario } from "../../types/usuarios";
-import { resolveProfessorId } from "../../utils/requester";
-import { httpError, STATUS_CODE } from "../../utils/errors";
+import { exigirEncontrado, httpError, STATUS_CODE } from "../../utils/errors";
+import { assertProfessorDaTurma } from "./turmaAccess";
 
-export const assertProfessorDaTurma = async (
+export const buscarEvento = async (eventoId: string): Promise<IEvento> =>
+  exigirEncontrado(
+    await EventoRepository.findById(eventoId),
+    "Evento não encontrado.",
+  );
+
+export const loadEventoGerenciavel = async (
   requester: IUsuario,
-  turmaId: string,
-): Promise<void> => {
-  const turma = await TurmaRepository.findById(turmaId);
-  const professorId = await resolveProfessorId(requester);
-
-  if (
-    !turma ||
-    !(turma as any).professorIds.map(String).includes(professorId)
-  ) {
-    throw httpError(
-      STATUS_CODE.FORBIDDEN,
-      "FORBIDDEN",
-      "Acesso permitido apenas às suas turmas.",
-    );
-  }
-};
-
-/**
- * Admin gerencia qualquer evento. Professor só gerencia evento de turma que
- * leciona — evento sem `turmaId` é da escola inteira e fica exclusivo do
- * admin (mesma regra do escopo de `/avisos`).
- */
-export const assertPodeGerenciarEvento = async (
-  requester: IUsuario,
-  evento: IEvento,
-): Promise<void> => {
-  if (isGestao(requester.papel)) return;
+  eventoId: string,
+): Promise<IEvento> => {
+  const evento = await buscarEvento(eventoId);
+  if (isGestao(requester.papel)) return evento;
 
   if (requester.papel !== "professor") {
     throw httpError(
@@ -52,4 +35,5 @@ export const assertPodeGerenciarEvento = async (
   }
 
   await assertProfessorDaTurma(requester, evento.turmaId);
+  return evento;
 };

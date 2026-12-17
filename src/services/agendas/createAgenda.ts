@@ -1,14 +1,11 @@
 import { AgendaRepository } from "../../repositories/agenda.repository";
 import { ICreateAgendaPayload, IAgendaDiaria } from "../../types/agendas";
 import { IUsuario } from "../../types/usuarios";
-import { resolveProfessorId } from "../../utils/requester";
-import { loadCriancaDaTurmaDoProfessor } from "../shared/agendaAccess";
+import { httpError, isDuplicateKeyError, STATUS_CODE } from "../../utils/errors";
 import { validarAnexosVinculados } from "../anexos/validarAnexoVinculado";
-import {
-  httpError,
-  STATUS_CODE,
-  DUPLICATE_KEY_ERROR_CODE,
-} from "../../utils/errors";
+import { loadCriancaDaTurmaDoProfessor } from "../shared/criancaAccess";
+import { resolveProfessorId } from "../shared/requester";
+import { registroDaAgenda } from "./registroDaAgenda";
 
 export const createAgendaService = async (
   requester: IUsuario,
@@ -20,35 +17,18 @@ export const createAgendaService = async (
   );
   const professorId = await resolveProfessorId(requester);
 
-  if (payload.anexos && payload.anexos.length > 0) {
-    await validarAnexosVinculados("agenda", payload.anexos);
-  }
+  await validarAnexosVinculados("agenda", payload.anexos);
 
   try {
-    const created = await AgendaRepository.insertOne({
+    return await AgendaRepository.insertOne({
+      ...registroDaAgenda(payload, undefined),
       criancaId: payload.criancaId,
       turmaId: crianca.turmaId,
       data: new Date(payload.data),
       registradoPor: professorId,
-      alimentacao: payload.alimentacao ?? [],
-      sono: payload.sono ?? [],
-      atividades: payload.atividades ?? [],
-      humor: payload.humor,
-      higiene: payload.higiene,
-      medicacoesAdministradas: payload.medicacoesAdministradas ?? [],
-      intercorrencias: (payload.intercorrencias ?? []).map((item) => ({
-        ...item,
-        notificado: item.notificado ?? false,
-      })),
-      observacoes: payload.observacoes,
-      tarefaCasa: payload.tarefaCasa,
-      presenca: payload.presenca,
-      anexos: payload.anexos ?? [],
     });
-
-    return (await AgendaRepository.findById(created._id)) as IAgendaDiaria;
-  } catch (error: any) {
-    if (error.code === DUPLICATE_KEY_ERROR_CODE) {
+  } catch (error) {
+    if (isDuplicateKeyError(error)) {
       throw httpError(
         STATUS_CODE.CONFLICT,
         "AGENDA_JA_EXISTE",

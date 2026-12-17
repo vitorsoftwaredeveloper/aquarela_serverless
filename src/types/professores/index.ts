@@ -24,15 +24,10 @@ export interface ICreateProfessorPayload {
   foto?: IFotoUpload;
 }
 
-/** Retorno do create: professor + senha temporária entregue UMA vez ao admin. */
 export interface IProfessorCriado extends IProfessor {
   senhaTemporaria: string;
 }
 
-export interface IUpdateProfessorPayload {
-  nome?: string;
-  telefone?: string;
-  email?: string;
-  formacao?: string;
-  foto?: IFotoUpload;
-}
+export type IUpdateProfessorPayload = Partial<
+  Omit<ICreateProfessorPayload, "cpf">
+>;

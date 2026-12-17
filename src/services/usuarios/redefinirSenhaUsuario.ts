@@ -1,23 +1,13 @@
-import { UsuarioRepository } from "../../repositories/usuario.repository";
 import { adminSetUserPassword } from "../../libs/cognito";
-import { IUsuario, IRedefinirSenhaPayload } from "../../types/usuarios";
+import { IRedefinirSenhaPayload } from "../../types/usuarios";
 import { httpError, STATUS_CODE } from "../../utils/errors";
+import { buscarUsuario } from "./buscarUsuario";
 
 export const redefinirSenhaUsuarioService = async (
   usuarioId: string,
   payload: IRedefinirSenhaPayload,
 ): Promise<void> => {
-  const usuario = (await UsuarioRepository.findById(
-    usuarioId,
-  )) as IUsuario | null;
-
-  if (!usuario) {
-    throw httpError(
-      STATUS_CODE.NOT_FOUND,
-      "NOT_FOUND",
-      "Usuário não encontrado.",
-    );
-  }
+  const usuario = await buscarUsuario(usuarioId);
 
   try {
     await adminSetUserPassword(usuario.email, payload.novaSenha);

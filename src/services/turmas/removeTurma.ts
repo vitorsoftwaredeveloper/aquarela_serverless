@@ -1,18 +1,14 @@
-import { db } from "../../libs/mongo";
-import { TurmaRepository } from "../../repositories/turma.repository";
-import { CriancaRepository } from "../../repositories/crianca.repository";
 import { AvisoRepository } from "../../repositories/aviso.repository";
+import { CriancaRepository } from "../../repositories/crianca.repository";
 import { PlanoAulaRepository } from "../../repositories/planoAula.repository";
+import { TurmaRepository } from "../../repositories/turma.repository";
 import { httpError, STATUS_CODE } from "../../utils/errors";
+import { buscarTurma } from "../shared/turmaAccess";
 
 export const removeTurmaService = async (turmaId: string): Promise<void> => {
-  const turma = await TurmaRepository.findById(turmaId);
-  if (!turma) {
-    throw httpError(STATUS_CODE.NOT_FOUND, "NOT_FOUND", "Turma não encontrada.");
-  }
+  await buscarTurma(turmaId);
 
-  const criancaVinculada = await CriancaRepository.findOne({ turmaId });
-  if (criancaVinculada) {
+  if ((await CriancaRepository.count({ turmaId })) > 0) {
     throw httpError(
       STATUS_CODE.CONFLICT,
       "TURMA_COM_CRIANCAS_VINCULADAS",
@@ -20,10 +16,8 @@ export const removeTurmaService = async (turmaId: string): Promise<void> => {
     );
   }
 
-  await db();
-
-  await AvisoRepository.model.deleteMany({ turmaId });
-  await PlanoAulaRepository.model.deleteMany({ turmaId });
+  await AvisoRepository.deleteMany({ turmaId });
+  await PlanoAulaRepository.deleteMany({ turmaId });
 
   await TurmaRepository.deleteOne({ _id: turmaId });
 };

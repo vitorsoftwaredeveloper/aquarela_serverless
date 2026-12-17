@@ -1,9 +1,8 @@
 import { EventoRepository } from "../../repositories/evento.repository";
-import { TurmaRepository } from "../../repositories/turma.repository";
 import { ICreateEventoPayload, IEvento } from "../../types/eventos";
 import { IUsuario } from "../../types/usuarios";
 import { httpError, STATUS_CODE } from "../../utils/errors";
-import { assertProfessorDaTurma } from "../shared/eventoAccess";
+import { loadTurmaAcessivel } from "../shared/turmaAccess";
 
 export const criarEventoService = async (
   requester: IUsuario,
@@ -18,21 +17,10 @@ export const criarEventoService = async (
   }
 
   if (payload.turmaId) {
-    const turma = await TurmaRepository.findById(payload.turmaId);
-    if (!turma) {
-      throw httpError(
-        STATUS_CODE.NOT_FOUND,
-        "TURMA_NOT_FOUND",
-        "Turma não encontrada.",
-      );
-    }
-
-    if (requester.papel === "professor") {
-      await assertProfessorDaTurma(requester, payload.turmaId);
-    }
+    await loadTurmaAcessivel(requester, payload.turmaId, "TURMA_NOT_FOUND");
   }
 
-  const created = await EventoRepository.insertOne({
+  return EventoRepository.insertOne({
     titulo: payload.titulo,
     descricao: payload.descricao,
     data: new Date(payload.data),
@@ -41,6 +29,4 @@ export const criarEventoService = async (
     fotos: [],
     publicado: false,
   });
-
-  return (await EventoRepository.findById(created._id)) as IEvento;
 };

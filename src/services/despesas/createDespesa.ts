@@ -5,8 +5,8 @@ import { IUsuario } from "../../types/usuarios";
 export const createDespesaService = async (
   requester: IUsuario,
   payload: ICreateDespesaPayload,
-): Promise<IDespesa> => {
-  const created = await DespesaRepository.insertOne({
+): Promise<IDespesa> =>
+  DespesaRepository.insertOne({
     descricao: payload.descricao,
     categoria: payload.categoria,
     valor: payload.valor,
@@ -14,6 +14,3 @@ export const createDespesaService = async (
     lancadoPor: requester._id,
     anexoUrl: payload.anexoUrl,
   });
-
-  return (await DespesaRepository.findById(created._id)) as IDespesa;
-};

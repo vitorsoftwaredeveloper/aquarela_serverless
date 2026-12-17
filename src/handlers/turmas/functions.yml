@@ -37,7 +37,8 @@ updateTurma:
 removeTurma:
   handler: src/handlers/turmas/removeTurma.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.encryptionKeyIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: DELETE
@@ -49,17 +50,8 @@ listCriancasDaTurma:
   handler: src/handlers/turmas/listCriancasDaTurma.execute
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.lerFotos}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: GET
@@ -70,7 +62,8 @@ listCriancasDaTurma:
 vincularCrianca:
   handler: src/handlers/turmas/vincularCrianca.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.encryptionKeyIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: POST
@@ -81,7 +74,8 @@ vincularCrianca:
 desvincularCrianca:
   handler: src/handlers/turmas/desvincularCrianca.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.encryptionKeyIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: DELETE

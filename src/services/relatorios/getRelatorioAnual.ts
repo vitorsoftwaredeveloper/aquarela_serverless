@@ -1,28 +1,18 @@
-import { db } from "../../libs/mongo";
 import { RelatorioAnualRepository } from "../../repositories/relatorioAnual.repository";
-import { PagamentoRepository } from "../../repositories/pagamento.repository";
+import { anosComPagamento } from "../financeiro/anoFinanceiro";
 import { calcularRelatorioAnual } from "./gerarRelatorioAnual";
-import { IRelatorioAnual, IRelatorioAnualResponse } from "../../types/relatorios";
-
-const TIMEZONE_BRASIL = "America/Sao_Paulo";
+import { IRelatorioAnualResponse } from "../../types/relatorios";
 
 const listarAnosDisponiveis = async (): Promise<number[]> => {
   const [consolidados, comPagamento] = await Promise.all([
-    RelatorioAnualRepository.find({}, { ano: 1 }) as Promise<{ ano: number }[]>,
-    PagamentoRepository.model.aggregate<{ _id: number }>([
-      { $match: { status: "pago", pagoEm: { $ne: null } } },
-      {
-        $group: {
-          _id: { $year: { date: "$pagoEm", timezone: TIMEZONE_BRASIL } },
-        },
-      },
-    ]),
+    RelatorioAnualRepository.find({}, { ano: 1 }),
+    anosComPagamento(),
   ]);
 
-  const anos = new Set<number>([
+  const anos = new Set([
     new Date().getUTCFullYear(),
     ...consolidados.map((item) => item.ano),
-    ...comPagamento.map((item) => item._id),
+    ...comPagamento,
   ]);
 
   return [...anos].sort((a, b) => b - a);
@@ -37,12 +27,10 @@ const listarAnosDisponiveis = async (): Promise<number[]> => {
 export const getRelatorioAnualService = async (
   anoParam?: string,
 ): Promise<IRelatorioAnualResponse> => {
-  await db();
-
   const ano = Number(anoParam) || new Date().getUTCFullYear();
 
   const [consolidado, anosDisponiveis] = await Promise.all([
-    RelatorioAnualRepository.findOne({ ano }) as Promise<IRelatorioAnual | null>,
+    RelatorioAnualRepository.findOne({ ano }),
     listarAnosDisponiveis(),
   ]);
 

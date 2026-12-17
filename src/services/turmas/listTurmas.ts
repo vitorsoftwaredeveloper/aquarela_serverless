@@ -1,108 +1,85 @@
-import { TurmaRepository } from "../../repositories/turma.repository";
-import { CriancaRepository } from "../../repositories/crianca.repository";
 import { AgendaRepository } from "../../repositories/agenda.repository";
+import { CriancaRepository } from "../../repositories/crianca.repository";
 import { ProfessorRepository } from "../../repositories/professor.repository";
+import { TurmaRepository } from "../../repositories/turma.repository";
 import { ITurma } from "../../types/turmas";
-import { IProfessor } from "../../types/professores";
 import { IUsuario } from "../../types/usuarios";
-import { resolveProfessorId } from "../../utils/requester";
+import { idsUnicos, indexarPorId } from "../../utils/colecoes";
 import { hojeMeiaNoiteBrasil } from "../../utils/date";
+import { resolveProfessorId } from "../shared/requester";
+
+const contarPorTurma = (
+  docs: { turmaId?: unknown }[],
+): ((turma: ITurma) => number) => {
+  const totais = new Map<string, number>();
+  for (const { turmaId } of docs) {
+    const chave = String(turmaId);
+    totais.set(chave, (totais.get(chave) ?? 0) + 1);
+  }
+  return (turma) => totais.get(String(turma._id)) ?? 0;
+};
+
+const withProfessores = async (turmas: ITurma[]): Promise<ITurma[]> => {
+  const professores = await ProfessorRepository.find(
+    { _id: { $in: idsUnicos(turmas.flatMap((turma) => turma.professorIds)) } },
+    { nome: 1, email: 1 },
+  );
+  const professorPorId = indexarPorId(
+    professores.map(({ _id, nome, email }) => ({
+      _id: String(_id),
+      nome,
+      email,
+    })),
+  );
+
+  return turmas.map((turma) => {
+    const professoresDaTurma = turma.professorIds.flatMap(
+      (id) => professorPorId.get(String(id)) ?? [],
+    );
+    return {
+      ...turma,
+      professores: professoresDaTurma,
+      professorId: String(turma.professorIds[0]),
+      professor: professoresDaTurma[0] ?? null,
+    };
+  });
+};
 
 export const listTurmasService = async (
   requester: IUsuario,
 ): Promise<ITurma[]> => {
-  const query: Record<string, unknown> = {};
+  const ehProfessor = requester.papel === "professor";
 
-  if (requester.papel === "professor") {
-    query.professorIds = await resolveProfessorId(requester);
-  }
-
-  const turmas = (await TurmaRepository.find(query, null, {
-    sort: { nome: 1 },
-  })) as ITurma[];
-
-  if (turmas.length === 0) {
-    return turmas;
-  }
-
-  const professorIds = [
-    ...new Set(turmas.flatMap((t) => t.professorIds.map(String))),
-  ];
-  const professores = (await ProfessorRepository.find(
-    { _id: { $in: professorIds } },
-    { nome: 1, email: 1 },
-  )) as IProfessor[];
-
-  const professorPorId = new Map(
-    professores.map((p) => [String(p._id), { _id: String(p._id), nome: p.nome, email: p.email }]),
+  const turmas = await TurmaRepository.find(
+    ehProfessor ? { professorIds: await resolveProfessorId(requester) } : {},
+    null,
+    { sort: { nome: 1 } },
   );
+  if (turmas.length === 0) return turmas;
 
-  const turmasComProfessor = turmas.map((t) => {
-    const professoresDaTurma = t.professorIds
-      .map((id) => professorPorId.get(String(id)))
-      .filter((p): p is { _id: string; nome: string; email: string } => Boolean(p));
-    return {
-      ...t,
-      professores: professoresDaTurma,
-      professorId: String(t.professorIds[0]),
-      professor: professoresDaTurma[0] ?? null,
-    };
-  });
-
-  const turmaIds = turmas.map((t) => t._id);
-
-  const contarPorTurma = (docs: { turmaId: unknown }[]): Map<string, number> => {
-    const mapa = new Map<string, number>();
-    for (const doc of docs) {
-      const key = String(doc.turmaId);
-      mapa.set(key, (mapa.get(key) ?? 0) + 1);
-    }
-    return mapa;
-  };
-
-  if (requester.papel !== "professor") {
-    const criancasDasTurmas = await CriancaRepository.find(
-      { turmaId: { $in: turmaIds } },
-      { turmaId: 1 },
-    );
-    const totalPorTurma = contarPorTurma(
-      criancasDasTurmas as { turmaId: unknown }[],
-    );
-    return turmasComProfessor.map((t) => ({
-      ...t,
-      totalCriancas: totalPorTurma.get(String(t._id)) ?? 0,
-    }));
-  }
-
-  // find() (não aggregate): poucos registros por professor nesta escala, e o
-  // Mongoose casta `turmaId` (ObjectId) automaticamente no filtro — aggregate()
-  // faz o $match direto no driver, sem esse cast, e falharia em silêncio
-  // (0 resultados) se `turmaId` chegasse como string em vez de ObjectId.
-  const [criancasDasTurmas, agendasHoje] = await Promise.all([
-    CriancaRepository.find(
-      { turmaId: { $in: turmaIds } },
-      { turmaId: 1 },
-    ),
-    AgendaRepository.find(
-      { turmaId: { $in: turmaIds }, data: hojeMeiaNoiteBrasil() },
-      { turmaId: 1 },
-    ),
+  const daTurma = { turmaId: { $in: turmas.map((turma) => turma._id) } };
+  const [turmasComProfessor, criancas, agendasHoje] = await Promise.all([
+    withProfessores(turmas),
+    CriancaRepository.find(daTurma, { turmaId: 1 }),
+    ehProfessor
+      ? AgendaRepository.find(
+          { ...daTurma, data: hojeMeiaNoiteBrasil() },
+          { turmaId: 1 },
+        )
+      : [],
   ]);
 
-  const totalPorTurma = contarPorTurma(
-    criancasDasTurmas as { turmaId: unknown }[],
-  );
-  const registradasPorTurma = contarPorTurma(
-    agendasHoje as { turmaId: unknown }[],
-  );
+  const totalCriancas = contarPorTurma(criancas);
+  const totalRegistradas = contarPorTurma(agendasHoje);
 
-  return turmasComProfessor.map((t) => {
-    const total = totalPorTurma.get(String(t._id)) ?? 0;
-    const registradas = registradasPorTurma.get(String(t._id)) ?? 0;
-    return {
-      ...t,
-      totalCriancas: total,
-      agendasPendentes: Math.max(0, total - registradas),
-    };
-  });
+  return turmasComProfessor.map((turma) => ({
+    ...turma,
+    totalCriancas: totalCriancas(turma),
+    ...(ehProfessor && {
+      agendasPendentes: Math.max(
+        0,
+        totalCriancas(turma) - totalRegistradas(turma),
+      ),
+    }),
+  }));
 };

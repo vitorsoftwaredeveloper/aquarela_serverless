@@ -1,19 +1,8 @@
 createUsuario:
   handler: src/handlers/usuarios/createUsuario.execute
-  environment:
-    USER_POOL_ID: ${self:custom.environment.USER_POOL_ID}
-  # AdminDeleteUser: rollback do Cognito se a gravação em `usuarios` falhar
-  # depois do createCognitoUser (ver createUsuario.ts).
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - cognito-idp:AdminCreateUser
-        - cognito-idp:AdminAddUserToGroup
-        - cognito-idp:AdminGetUser
-        - cognito-idp:AdminDeleteUser
-      Resource:
-        - ${self:custom.environment.COGNITO_USER_POOL_ARN}
+    - ${self:custom.iam.criarContaComRollback}
   events:
     - httpApi:
         method: POST
@@ -50,8 +39,6 @@ getUsuarioById:
 
 updateUsuario:
   handler: src/handlers/usuarios/updateUsuario.execute
-  environment:
-    USER_POOL_ID: ${self:custom.environment.USER_POOL_ID}
   iamRoleStatementsInherit: true
   iamRoleStatements:
     - Effect: Allow
@@ -60,6 +47,7 @@ updateUsuario:
         - cognito-idp:AdminRemoveUserFromGroup
       Resource:
         - ${self:custom.environment.COGNITO_USER_POOL_ARN}
+    - ${self:custom.iam.apagarFotos}
   events:
     - httpApi:
         method: PUT
@@ -69,8 +57,6 @@ updateUsuario:
 
 redefinirSenhaUsuario:
   handler: src/handlers/usuarios/redefinirSenhaUsuario.execute
-  environment:
-    USER_POOL_ID: ${self:custom.environment.USER_POOL_ID}
   iamRoleStatementsInherit: true
   iamRoleStatements:
     - Effect: Allow
@@ -87,16 +73,10 @@ redefinirSenhaUsuario:
 
 removeUsuario:
   handler: src/handlers/usuarios/removeUsuario.execute
-  environment:
-    USER_POOL_ID: ${self:custom.environment.USER_POOL_ID}
-  # Hard delete (ver removeUsuario.ts): remove de vez do Cognito.
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - cognito-idp:AdminDeleteUser
-      Resource:
-        - ${self:custom.environment.COGNITO_USER_POOL_ARN}
+    - ${self:custom.iam.removerConta}
+    - ${self:custom.iam.apagarFotos}
   events:
     - httpApi:
         method: DELETE
@@ -106,8 +86,6 @@ removeUsuario:
 
 verificarEmail:
   handler: src/handlers/usuarios/verificarEmail.execute
-  environment:
-    USER_POOL_ID: ${self:custom.environment.USER_POOL_ID}
   iamRoleStatementsInherit: true
   iamRoleStatements:
     - Effect: Allow

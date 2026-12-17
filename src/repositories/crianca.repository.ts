@@ -1,4 +1,9 @@
-import { createInstanceMongoose } from "./base";
+import {
+  createInstanceMongoose,
+  Filtro,
+  Opcoes,
+  Projecao,
+} from "./base";
 import { CriancaSchema } from "../models/Crianca";
 import { ICrianca } from "../types/criancas";
 import {
@@ -8,35 +13,34 @@ import {
 
 const base = createInstanceMongoose<ICrianca>("criancas", CriancaSchema);
 
-/**
- * Envelope de criptografia (LGPD: CPF e dados de saúde — ver
- * `transforms/criancaCrypto.ts`) em torno do repository genérico: cifra na
- * escrita, decifra na leitura, para que os services continuem tratando
- * `ICrianca` como texto plano sem precisar saber que o dado está cifrado
- * no banco.
- */
+const cifrarSet = async (data: Filtro): Promise<Filtro> =>
+  data.$set
+    ? { ...data, $set: await encryptCriancaFields(data.$set) }
+    : data;
+
 export const CriancaRepository = {
-  model: base.model,
-  insertOne: async (data: any, options?: any) =>
-    base.insertOne(await encryptCriancaFields(data), options),
-  updateOne: async (filter: any, data: any, options?: any) => {
-    if (data?.$set) {
-      return base.updateOne(
-        filter,
-        { ...data, $set: await encryptCriancaFields(data.$set) },
-        options,
-      );
-    }
-    return base.updateOne(filter, data, options);
-  },
-  findOne: async (filter: any, projection?: any, options?: any) =>
-    decryptCriancaFields(await base.findOne(filter, projection, options)),
-  find: async (filter: any, projection?: any, options?: any) => {
+  insertOne: async (data: Filtro, options?: Opcoes): Promise<ICrianca> =>
+    (await decryptCriancaFields(
+      await base.insertOne(await encryptCriancaFields(data), options),
+    )) as ICrianca,
+  updateOne: async (filter: Filtro, data: Filtro, options?: Opcoes) =>
+    base.updateOne(filter, await cifrarSet(data), options),
+  updateMany: async (filter: Filtro, data: Filtro, options?: Opcoes) =>
+    base.updateMany(filter, await cifrarSet(data), options),
+  findOne: async (filter: Filtro, projection?: Projecao) =>
+    decryptCriancaFields(await base.findOne(filter, projection)),
+  find: async (
+    filter: Filtro,
+    projection?: Projecao,
+    options?: Opcoes,
+  ): Promise<ICrianca[]> => {
     const docs = await base.find(filter, projection, options);
-    return Promise.all(docs.map((doc: any) => decryptCriancaFields(doc)));
+    return Promise.all(
+      docs.map(async (doc) => (await decryptCriancaFields(doc)) as ICrianca),
+    );
   },
-  findById: async (id: any, projection?: any, options?: any) =>
-    decryptCriancaFields(await base.findById(id, projection, options)),
+  findById: async (id: unknown, projection?: Projecao) =>
+    decryptCriancaFields(await base.findById(id, projection)),
   deleteOne: base.deleteOne,
   count: base.count,
 };

@@ -1,11 +1,10 @@
 import mongoose from "mongoose";
 import { db } from "../../src/libs/mongo";
-import { TurmaRepository } from "../../src/repositories/turma.repository";
 
 const run = async (): Promise<void> => {
   await db();
 
-  const collection = TurmaRepository.model.collection;
+  const collection = mongoose.connection.collection("turmas");
 
   const pendentes = await collection
     .find({

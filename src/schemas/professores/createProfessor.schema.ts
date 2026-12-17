@@ -1,6 +1,6 @@
 import { JSONSchemaType } from "ajv";
 import { ICreateProfessorPayload } from "../../types/professores";
-import { fotoUploadSchema } from "./foto.schema";
+import { fotoUploadSchema } from "../shared/foto.schema";
 
 export const createProfessorSchema: JSONSchemaType<ICreateProfessorPayload> = {
   type: "object",

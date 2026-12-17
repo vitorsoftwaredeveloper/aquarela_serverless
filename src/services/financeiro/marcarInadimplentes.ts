@@ -1,8 +1,7 @@
-import { db } from "../../libs/mongo";
 import { MensalidadeRepository } from "../../repositories/mensalidade.repository";
 import { getConfigPrecosService } from "../configPrecos/getConfigPrecos";
 import { somarDiasBrasil } from "../../utils/date";
-import { IMensalidade } from "../../types/mensalidades";
+import { STATUS_EM_ABERTO } from "../../types/mensalidades";
 
 /**
  * Marca `inadimplenteDesde` nas mensalidades não pagas cuja carência já
@@ -17,36 +16,32 @@ import { IMensalidade } from "../../types/mensalidades";
 export const marcarInadimplentesService = async (): Promise<{
   marcadas: number;
 }> => {
-  await db();
-
   const { inadimplencia } = await getConfigPrecosService();
   const { diasCarencia } = inadimplencia;
 
   const agora = new Date();
 
-  const candidatas = (await MensalidadeRepository.find({
-    status: { $in: ["aberto", "atrasado"] },
+  const candidatas = await MensalidadeRepository.find({
+    status: { $in: STATUS_EM_ABERTO },
     inadimplenteDesde: null,
-  })) as IMensalidade[];
+  });
 
-  const operacoes = candidatas
-    .map((mensalidade) => {
-      const corte = somarDiasBrasil(
-        new Date(mensalidade.vencimento),
-        diasCarencia,
-      );
-      if (agora < corte) return null;
-      return {
-        updateOne: {
-          filter: { _id: mensalidade._id },
-          update: { $set: { inadimplenteDesde: corte } },
-        },
-      };
-    })
-    .filter((op): op is NonNullable<typeof op> => op !== null);
+  const operacoes = candidatas.flatMap((mensalidade) => {
+    const corte = somarDiasBrasil(
+      new Date(mensalidade.vencimento),
+      diasCarencia,
+    );
+    if (agora < corte) return [];
+    return {
+      updateOne: {
+        filter: { _id: mensalidade._id },
+        update: { $set: { inadimplenteDesde: corte } },
+      },
+    };
+  });
 
   if (operacoes.length > 0) {
-    await MensalidadeRepository.model.bulkWrite(operacoes);
+    await MensalidadeRepository.bulkWrite(operacoes);
   }
 
   return { marcadas: operacoes.length };

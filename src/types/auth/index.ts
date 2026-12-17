@@ -1,6 +1,5 @@
-export type Role = "admin" | "coordenacao" | "professor" | "responsavel";
-
-export const ROLES: Role[] = ["admin", "coordenacao", "professor", "responsavel"];
+export const ROLES = ["admin", "coordenacao", "professor", "responsavel"] as const;
+export type Role = (typeof ROLES)[number];
 
 export const PAPEIS_GESTAO: Role[] = ["admin", "coordenacao"];
 

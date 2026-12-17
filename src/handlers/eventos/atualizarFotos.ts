@@ -1,10 +1,10 @@
 import { APIGatewayProxyResult } from "aws-lambda";
 import { withErrorHandling } from "../../middlewares/errorHandler";
 import { requireRole } from "../../middlewares/roleGuard";
-import { parseRequestBody, validateBody } from "../../middlewares/validate";
+import { validateBody } from "../../middlewares/validate";
 import { atualizarFotosEventoSchema } from "../../schemas/eventos/atualizarFotosEvento.schema";
 import { atualizarFotosService } from "../../services/eventos/atualizarFotos";
-import { resolveRequester } from "../../utils/requester";
+import { resolveRequester } from "../../services/shared/requester";
 import { sendSuccessResponse } from "../../utils/http";
 
 export const execute = withErrorHandling(
@@ -14,10 +14,7 @@ export const execute = withErrorHandling(
     "professor",
   )(async (event, auth): Promise<APIGatewayProxyResult> => {
     const requester = await resolveRequester(auth);
-    const payload = validateBody(
-      atualizarFotosEventoSchema,
-      parseRequestBody(event.body),
-    );
+    const payload = validateBody(atualizarFotosEventoSchema, event.body);
 
     const evento = await atualizarFotosService(
       requester,

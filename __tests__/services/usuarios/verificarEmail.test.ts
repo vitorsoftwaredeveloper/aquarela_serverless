@@ -6,14 +6,9 @@ import { UsuarioRepository } from "../../../src/repositories/usuario.repository"
 import { cognitoUserExists } from "../../../src/libs/cognito";
 
 jest.mock("../../../src/repositories/usuario.repository");
-jest.mock("../../../src/libs/cognito", () => {
-  const { httpError } = jest.requireActual("../../../src/utils/errors");
-  return {
-    cognitoUserExists: jest.fn(),
-    emailEmUsoError: () =>
-      httpError(409, "EMAIL_IN_USE", "Já existe um usuário com este email."),
-  };
-});
+jest.mock("../../../src/libs/cognito", () => ({
+  cognitoUserExists: jest.fn(),
+}));
 
 const mockUsuario = (usuario: Record<string, unknown> | null) =>
   (UsuarioRepository.findOne as jest.Mock).mockResolvedValue(usuario);

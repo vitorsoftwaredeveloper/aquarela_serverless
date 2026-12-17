@@ -1,12 +1,15 @@
-import { db } from "../../libs/mongo";
 import { CriancaRepository } from "../../repositories/crianca.repository";
 import { TurmaRepository } from "../../repositories/turma.repository";
 import { ProfessorRepository } from "../../repositories/professor.repository";
 import { enviarNotificacao } from "../notificacoes/enviarNotificacao";
 import { hojeMeiaNoiteBrasil, diaMesDeData } from "../../utils/date";
 import { ICrianca } from "../../types/criancas";
-import { ITurma } from "../../types/turmas";
-import { IProfessor } from "../../types/professores";
+import {
+  acrescentarNoGrupo,
+  idsUnicos,
+  indexarPorId,
+} from "../../utils/colecoes";
+import { usuarioIdsVinculados } from "../shared/destinatarios";
 
 export interface IResultadoNotificarAniversariantes {
   aniversariantes: number;
@@ -28,29 +31,89 @@ function corpoTurma(nomes: string[], turmaNome: string): string {
   return `Hoje é aniversário de ${nomes.length} alunos da Turma ${turmaNome}!`;
 }
 
-/**
- * Cron diário (08:00 GMT-3, ver functions.yml). Só marca — a idempotência é
- * por `ultimoAniversarioNotificadoEm` (reexecução no mesmo dia não duplica).
- * Admin não recebe push: o card de aniversariante do dashboard lê
- * `GET /criancas` direto (dado já carregado), sem canal de notificação.
- */
+const notificarResponsaveis = async (
+  aniversariantes: ICrianca[],
+): Promise<number> => {
+  const nomesPorResponsavel = new Map<string, string[]>();
+  for (const crianca of aniversariantes) {
+    for (const usuarioId of usuarioIdsVinculados(crianca.responsaveis)) {
+      acrescentarNoGrupo(nomesPorResponsavel, usuarioId, crianca.nome);
+    }
+  }
+
+  await Promise.all(
+    [...nomesPorResponsavel].map(([usuarioId, nomes]) =>
+      enviarNotificacao([usuarioId], {
+        titulo: "Aquarela Kids",
+        corpo: corpoResponsavel(nomes),
+        dados: { tipo: "aniversario", url: "/inicio" },
+      }),
+    ),
+  );
+
+  return nomesPorResponsavel.size;
+};
+
+const notificarTurmas = async (aniversariantes: ICrianca[]): Promise<number> => {
+  const nomesPorTurma = new Map<string, string[]>();
+  for (const crianca of aniversariantes) {
+    if (!crianca.turmaId) continue;
+    acrescentarNoGrupo(nomesPorTurma, String(crianca.turmaId), crianca.nome);
+  }
+  if (nomesPorTurma.size === 0) return 0;
+
+  const turmas = await TurmaRepository.find(
+    { _id: { $in: [...nomesPorTurma.keys()] } },
+    { nome: 1, professorIds: 1 },
+  );
+  const professorPorId = indexarPorId(
+    await ProfessorRepository.find(
+      { _id: { $in: idsUnicos(turmas.flatMap((turma) => turma.professorIds)) } },
+      { usuarioId: 1 },
+    ),
+  );
+
+  const destinos = turmas
+    .map((turma) => ({
+      turma,
+      usuarioIds: idsUnicos(
+        turma.professorIds.map(
+          (id) => professorPorId.get(String(id))?.usuarioId,
+        ),
+      ),
+    }))
+    .filter(({ usuarioIds }) => usuarioIds.length > 0);
+
+  await Promise.all(
+    destinos.map(({ turma, usuarioIds }) =>
+      enviarNotificacao(usuarioIds, {
+        titulo: "Aquarela Kids",
+        corpo: corpoTurma(
+          nomesPorTurma.get(String(turma._id)) ?? [],
+          turma.nome,
+        ),
+        dados: { tipo: "aniversario", url: "/professor/turmas" },
+      }),
+    ),
+  );
+
+  return destinos.length;
+};
+
 export const notificarAniversariantesService =
   async (): Promise<IResultadoNotificarAniversariantes> => {
-    await db();
-
     const hoje = hojeMeiaNoiteBrasil();
-    const hojeDiaMes = diaMesDeData(hoje);
 
-    const aniversariantes = (await CriancaRepository.find(
+    const aniversariantes = await CriancaRepository.find(
       {
-        nascimentoDiaMes: hojeDiaMes,
+        nascimentoDiaMes: diaMesDeData(hoje),
         $or: [
           { ultimoAniversarioNotificadoEm: null },
           { ultimoAniversarioNotificadoEm: { $lt: hoje } },
         ],
       },
       { nome: 1, turmaId: 1, responsaveis: 1 },
-    )) as ICrianca[];
+    );
 
     if (aniversariantes.length === 0) {
       return {
@@ -60,88 +123,18 @@ export const notificarAniversariantesService =
       };
     }
 
-    // Agrega por responsável (1 push por pessoa, mesmo padrão de cobranças).
-    const nomesPorResponsavel = new Map<string, string[]>();
-    for (const crianca of aniversariantes) {
-      const usuarioIds = (crianca.responsaveis ?? [])
-        .map((r) => r.usuarioId)
-        .filter((id): id is string => Boolean(id))
-        .map(String);
-      for (const usuarioId of usuarioIds) {
-        const nomes = nomesPorResponsavel.get(usuarioId) ?? [];
-        nomes.push(crianca.nome);
-        nomesPorResponsavel.set(usuarioId, nomes);
-      }
-    }
+    const responsaveisNotificados =
+      await notificarResponsaveis(aniversariantes);
+    const turmasNotificadas = await notificarTurmas(aniversariantes);
 
-    await Promise.all(
-      [...nomesPorResponsavel.entries()].map(([usuarioId, nomes]) =>
-        enviarNotificacao([usuarioId], {
-          titulo: "Aquarela Kids",
-          corpo: corpoResponsavel(nomes),
-          dados: { tipo: "aniversario", url: "/inicio" },
-        }),
-      ),
-    );
-
-    // Agrega por turma (1 push para todos os professores daquela turma).
-    const criancasPorTurma = new Map<string, string[]>();
-    for (const crianca of aniversariantes) {
-      if (!crianca.turmaId) continue;
-      const turmaId = String(crianca.turmaId);
-      const nomes = criancasPorTurma.get(turmaId) ?? [];
-      nomes.push(crianca.nome);
-      criancasPorTurma.set(turmaId, nomes);
-    }
-
-    let turmasNotificadas = 0;
-    if (criancasPorTurma.size > 0) {
-      const turmaIds = [...criancasPorTurma.keys()];
-      const turmas = (await TurmaRepository.find(
-        { _id: { $in: turmaIds } },
-        { nome: 1, professorIds: 1 },
-      )) as ITurma[];
-
-      const professorIds = [
-        ...new Set(turmas.flatMap((t) => t.professorIds.map(String))),
-      ];
-      const professores = professorIds.length
-        ? ((await ProfessorRepository.find(
-            { _id: { $in: professorIds } },
-            { usuarioId: 1 },
-          )) as IProfessor[])
-        : [];
-      const usuarioIdPorProfessorId = new Map(
-        professores.map((p) => [String(p._id), String(p.usuarioId)]),
-      );
-
-      await Promise.all(
-        turmas.map((turma) => {
-          const nomes = criancasPorTurma.get(String(turma._id));
-          if (!nomes) return Promise.resolve();
-          const usuarioIds = turma.professorIds
-            .map((id) => usuarioIdPorProfessorId.get(String(id)))
-            .filter((id): id is string => Boolean(id));
-          if (usuarioIds.length === 0) return Promise.resolve();
-          turmasNotificadas += 1;
-          return enviarNotificacao(usuarioIds, {
-            titulo: "Aquarela Kids",
-            corpo: corpoTurma(nomes, turma.nome),
-            dados: { tipo: "aniversario", url: "/professor/turmas" },
-          });
-        }),
-      );
-    }
-
-    const agora = new Date();
-    await CriancaRepository.model.updateMany(
-      { _id: { $in: aniversariantes.map((c) => c._id) } },
-      { $set: { ultimoAniversarioNotificadoEm: agora } },
+    await CriancaRepository.updateMany(
+      { _id: { $in: aniversariantes.map((crianca) => crianca._id) } },
+      { $set: { ultimoAniversarioNotificadoEm: new Date() } },
     );
 
     return {
       aniversariantes: aniversariantes.length,
-      responsaveisNotificados: nomesPorResponsavel.size,
+      responsaveisNotificados,
       turmasNotificadas,
     };
   };

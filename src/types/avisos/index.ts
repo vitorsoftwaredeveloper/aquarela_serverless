@@ -14,8 +14,4 @@ export interface ICreateAvisoPayload {
   turmaId?: string;
 }
 
-export interface IUpdateAvisoPayload {
-  titulo?: string;
-  corpo?: string;
-  turmaId?: string;
-}
+export type IUpdateAvisoPayload = Partial<ICreateAvisoPayload>;

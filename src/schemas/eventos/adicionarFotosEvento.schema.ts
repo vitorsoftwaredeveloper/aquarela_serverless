@@ -1,17 +1,16 @@
 import { JSONSchemaType } from "ajv";
-import { IAdicionarFotosPayload } from "../../types/eventos";
+import {
+  IAdicionarFotosPayload,
+  MAX_FOTOS_POR_EVENTO,
+} from "../../types/eventos";
+import { anexoSchema } from "../shared/anexo.schema";
 
 const fotoSchema = {
-  type: "object",
+  ...anexoSchema,
   properties: {
-    key: { type: "string", minLength: 1 },
-    nome: { type: "string", minLength: 1 },
-    contentType: { type: "string", minLength: 1 },
-    tamanho: { type: "number", exclusiveMinimum: 0 },
+    ...anexoSchema.properties,
     legenda: { type: "string", nullable: true },
   },
-  required: ["key", "nome", "contentType", "tamanho"],
-  additionalProperties: false,
 } as const;
 
 export const adicionarFotosEventoSchema: JSONSchemaType<IAdicionarFotosPayload> =
@@ -22,7 +21,7 @@ export const adicionarFotosEventoSchema: JSONSchemaType<IAdicionarFotosPayload> 
         type: "array",
         items: fotoSchema,
         minItems: 1,
-        maxItems: 50,
+        maxItems: MAX_FOTOS_POR_EVENTO,
       },
     },
     required: ["fotos"],

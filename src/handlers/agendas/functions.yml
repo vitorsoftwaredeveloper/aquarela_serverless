@@ -2,17 +2,8 @@ createAgenda:
   handler: src/handlers/agendas/createAgenda.execute
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
+    - ${self:custom.iam.lerChaveCriptografia}
+    - ${self:custom.iam.lerFotos}
   events:
     - httpApi:
         method: POST
@@ -24,17 +15,8 @@ updateAgenda:
   handler: src/handlers/agendas/updateAgenda.execute
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
+    - ${self:custom.iam.lerChaveCriptografia}
+    - ${self:custom.iam.lerFotos}
   events:
     - httpApi:
         method: PUT
@@ -45,7 +27,8 @@ updateAgenda:
 removeAgenda:
   handler: src/handlers/agendas/removeAgenda.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.encryptionKeyIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: DELETE
@@ -57,17 +40,8 @@ getAgenda:
   handler: src/handlers/agendas/getAgenda.execute
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.lerFotos}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: GET
@@ -79,17 +53,8 @@ getHistoricoAgenda:
   handler: src/handlers/agendas/getHistoricoAgenda.execute
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.lerFotos}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: GET
@@ -101,12 +66,7 @@ getFrequenciaAgenda:
   handler: src/handlers/agendas/getFrequenciaAgenda.execute
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: GET
@@ -120,14 +80,8 @@ enviarAgenda:
     FIREBASE_SERVICE_ACCOUNT: ${self:custom.environment.FIREBASE_SERVICE_ACCOUNT}
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/firebase_service_account
-        - ${self:custom.ssmParameterArn}/*/firebase_service_account
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.lerCredencialFirebase}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: POST

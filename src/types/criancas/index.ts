@@ -1,6 +1,4 @@
-import { IFotoUpload, TipoImagemFoto } from "../shared/foto";
-
-export { IFotoUpload, TipoImagemFoto };
+import { IFotoUpload } from "../shared/foto";
 
 export interface IResponsavel {
   usuarioId?: string;
@@ -55,7 +53,6 @@ export interface ICrianca {
   _id: string;
   nome: string;
   dataNascimento: Date;
-  /** Derivado ("MM-DD") — indexado para o cron de aniversário. */
   nascimentoDiaMes: string;
   ultimoAniversarioNotificadoEm?: Date | null;
   cpf: string;
@@ -88,28 +85,20 @@ export interface ICreateCriancaPayload {
   consentimentoImagem?: boolean;
 }
 
-/** Acesso de responsável criado junto com a criança (senha entregue 1x ao admin). */
 export interface IAcessoResponsavelCriado {
   nome: string;
   email: string;
   senhaTemporaria: string;
 }
 
-/** Retorno do create: a criança + acessos de responsável recém-criados. */
 export interface ICreateCriancaResult {
   crianca: ICrianca;
   acessosResponsaveis: IAcessoResponsavelCriado[];
 }
 
-export interface IUpdateCriancaPayload {
-  nome?: string;
-  dataNascimento?: string;
-  foto?: IFotoUpload;
-  responsaveis?: IResponsavel[];
-  saude?: ISaude;
-  financeiro?: IFinanceiroCrianca;
-  consentimentoImagem?: boolean;
-}
+export type IUpdateCriancaPayload = Partial<
+  Omit<ICreateCriancaPayload, "cpf" | "turmaId" | "consentimentoLgpd">
+>;
 
 export interface IUpdateCriancaResult {
   crianca: ICrianca;

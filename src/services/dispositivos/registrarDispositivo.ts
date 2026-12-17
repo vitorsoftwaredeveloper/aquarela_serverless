@@ -25,7 +25,7 @@ export const registrarDispositivoService = async (
     if (dispositivoInstalado) return;
   }
 
-  await DispositivoRepository.model.deleteMany({
+  await DispositivoRepository.deleteMany({
     usuarioId: requester._id,
     token: { $ne: payload.token },
   });

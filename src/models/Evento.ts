@@ -1,11 +1,9 @@
 import { Schema } from "mongoose";
+import { camposAnexo } from "./Anexo";
 
 const FotoEventoSchema = new Schema(
   {
-    key: { type: String, required: true },
-    nome: { type: String, required: true },
-    contentType: { type: String, required: true },
-    tamanho: { type: Number, required: true },
+    ...camposAnexo,
     legenda: { type: String, trim: true },
     ordem: { type: Number, required: true },
     enviadoPor: { type: Schema.Types.ObjectId, ref: "usuarios", required: true },

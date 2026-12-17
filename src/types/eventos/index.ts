@@ -1,5 +1,7 @@
 import { IAnexoReferencia } from "../anexos";
 
+export const MAX_FOTOS_POR_EVENTO = 50;
+
 export interface IFotoEvento extends IAnexoReferencia {
   legenda?: string;
   ordem: number;
@@ -28,18 +30,9 @@ export interface ICreateEventoPayload {
   turmaId?: string;
 }
 
-export interface IUpdateEventoPayload {
-  titulo?: string;
-  descricao?: string;
-  data?: string;
-  turmaId?: string;
-}
+export type IUpdateEventoPayload = Partial<ICreateEventoPayload>;
 
-export interface IFotoDeclarada {
-  key: string;
-  nome: string;
-  contentType: string;
-  tamanho: number;
+export interface IFotoDeclarada extends IAnexoReferencia {
   legenda?: string;
 }
 

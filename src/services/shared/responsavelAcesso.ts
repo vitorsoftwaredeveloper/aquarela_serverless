@@ -5,9 +5,12 @@ import {
   verificarEmailService,
 } from "../usuarios/verificarEmail";
 import { IAcessoResponsavelCriado, IResponsavel } from "../../types/criancas";
-import { IUsuario } from "../../types/usuarios";
 import { Role } from "../../types/auth";
+import { IUsuario } from "../../types/usuarios";
+import { isValidCpf, onlyDigits } from "../../utils/cpf";
+import { emSequencia } from "../../utils/colecoes";
 import { httpError, STATUS_CODE } from "../../utils/errors";
+import { removerConta } from "./removerConta";
 
 const NOME_PAPEL: Record<Role, string> = {
   admin: "administrador",
@@ -16,10 +19,7 @@ const NOME_PAPEL: Record<Role, string> = {
   responsavel: "responsável",
 };
 
-const emailDeOutroPapelError = (
-  responsavel: IResponsavel,
-  papel?: Role,
-) =>
+const emailDeOutroPapelError = (responsavel: IResponsavel, papel?: Role) =>
   httpError(
     STATUS_CODE.CONFLICT,
     "EMAIL_IN_USE",
@@ -29,9 +29,18 @@ const emailDeOutroPapelError = (
     { email: normalizarEmail(responsavel.email) },
   );
 
-export const assertEmailsResponsaveisUnicos = (
-  responsaveis: IResponsavel[],
-): void => {
+export const assertCpfsResponsaveis = (responsaveis: IResponsavel[]): void => {
+  const invalido = responsaveis.find(({ cpf }) => !isValidCpf(cpf));
+  if (invalido) {
+    throw httpError(
+      STATUS_CODE.BAD_REQUEST,
+      "INVALID_CPF",
+      `CPF do responsável "${invalido.nome}" inválido.`,
+    );
+  }
+};
+
+const assertEmailsResponsaveisUnicos = (responsaveis: IResponsavel[]): void => {
   const vistos = new Set<string>();
   for (const responsavel of responsaveis) {
     const email = normalizarEmail(responsavel.email);
@@ -47,12 +56,21 @@ export const assertEmailsResponsaveisUnicos = (
   }
 };
 
+const usuarioIdPorCpf = (cadastrados: IResponsavel[]) =>
+  new Map(
+    cadastrados.map(({ cpf, usuarioId }) => [onlyDigits(cpf), usuarioId]),
+  );
+
 export const assertResponsaveisElegiveis = async (
   responsaveis: IResponsavel[],
+  cadastrados: IResponsavel[],
 ): Promise<void> => {
   assertEmailsResponsaveisUnicos(responsaveis);
 
+  const jaCadastrados = usuarioIdPorCpf(cadastrados);
   for (const responsavel of responsaveis) {
+    if (jaCadastrados.has(onlyDigits(responsavel.cpf))) continue;
+
     const { status, papel } = await verificarEmailService(
       responsavel.email,
       "responsavel",
@@ -68,9 +86,7 @@ export const ensureResponsavelUsuario = async (
 ): Promise<{ usuarioId: string; acessoCriado?: IAcessoResponsavelCriado }> => {
   const email = normalizarEmail(responsavel.email);
 
-  const existente = (await UsuarioRepository.findOne({
-    email,
-  })) as IUsuario | null;
+  const existente = await UsuarioRepository.findOne({ email });
 
   if (existente) {
     if (existente.papel !== "responsavel") {
@@ -94,4 +110,55 @@ export const ensureResponsavelUsuario = async (
       senhaTemporaria: criado.senhaTemporaria,
     },
   };
+};
+
+type ContaCriada = Pick<IUsuario, "_id" | "email">;
+
+const desfazerContas = async (contas: ContaCriada[]): Promise<void> => {
+  for (const conta of contas) {
+    await removerConta(conta).catch((error) => {
+      console.error("falha ao desfazer conta de responsavel", {
+        usuarioId: String(conta._id),
+        error,
+      });
+    });
+  }
+};
+
+export const gravarComAcessos = async (
+  responsaveis: IResponsavel[] | undefined,
+  cadastrados: IResponsavel[],
+  gravar: (responsaveis?: IResponsavel[]) => Promise<void>,
+): Promise<{
+  responsaveis?: IResponsavel[];
+  acessosCriados: IAcessoResponsavelCriado[];
+}> => {
+  const jaCadastrados = usuarioIdPorCpf(cadastrados);
+  const acessosCriados: IAcessoResponsavelCriado[] = [];
+  const contasCriadas: ContaCriada[] = [];
+
+  const vincular = async (responsavel: IResponsavel): Promise<IResponsavel> => {
+    const cpf = onlyDigits(responsavel.cpf);
+    if (jaCadastrados.has(cpf)) {
+      return { ...responsavel, usuarioId: jaCadastrados.get(cpf) };
+    }
+
+    const { usuarioId, acessoCriado } =
+      await ensureResponsavelUsuario(responsavel);
+    if (acessoCriado) {
+      acessosCriados.push(acessoCriado);
+      contasCriadas.push({ _id: usuarioId, email: acessoCriado.email });
+    }
+    return { ...responsavel, usuarioId };
+  };
+
+  try {
+    const vinculados =
+      responsaveis && (await emSequencia(responsaveis, vincular));
+    await gravar(vinculados);
+    return { responsaveis: vinculados, acessosCriados };
+  } catch (error) {
+    await desfazerContas(contasCriadas);
+    throw error;
+  }
 };

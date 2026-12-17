@@ -1,12 +1,20 @@
-import { db } from "../../libs/mongo";
 import { MensalidadeRepository } from "../../repositories/mensalidade.repository";
 import { CriancaRepository } from "../../repositories/crianca.repository";
 import { DispositivoRepository } from "../../repositories/dispositivo.repository";
 import { enviarNotificacao } from "../notificacoes/enviarNotificacao";
 import { hojeMeiaNoiteBrasil, inicioMesBrasil } from "../../utils/date";
-import { GatilhoCobranca, IMensalidade } from "../../types/mensalidades";
-import { ICrianca } from "../../types/criancas";
-import { IDispositivo } from "../../types/dispositivos";
+import {
+  acrescentarNoGrupo,
+  idsUnicos,
+  indexarPorId,
+} from "../../utils/colecoes";
+import {
+  GatilhoCobranca,
+  ICobranca,
+  IMensalidade,
+  STATUS_EM_ABERTO,
+} from "../../types/mensalidades";
+import { usuarioIdsVinculados } from "../shared/destinatarios";
 
 export interface IResultadoDisparoCobrancas {
   dryRun: boolean;
@@ -29,42 +37,51 @@ function corpoNotificacao(itens: ItemCobranca[]): string {
   return `Você tem ${itens.length} mensalidades em aberto.`;
 }
 
-/**
- * Único serviço por trás do cron dos dias 05/20 (COB-01) e do disparo manual
- * do admin (COB-04) — só muda `gatilho` e `dryRun`. Junta as mensalidades
- * cobráveis, agrupa por responsável (1 push por pessoa, não por mensalidade —
- * COB-02) e grava o histórico de idempotência em `mensalidades.cobrancas[]`
- * (COB-03).
- */
+const agruparPorResponsavel = async (
+  mensalidades: IMensalidade[],
+): Promise<Map<string, ItemCobranca[]>> => {
+  const criancaPorId = indexarPorId(
+    await CriancaRepository.find(
+      { _id: { $in: idsUnicos(mensalidades.map((item) => item.criancaId)) } },
+      { nome: 1, responsaveis: 1 },
+    ),
+  );
+
+  const porResponsavel = new Map<string, ItemCobranca[]>();
+  for (const { criancaId, mes, ano } of mensalidades) {
+    const crianca = criancaPorId.get(String(criancaId));
+    for (const usuarioId of usuarioIdsVinculados(crianca?.responsaveis)) {
+      acrescentarNoGrupo(porResponsavel, usuarioId, {
+        criancaNome: crianca!.nome,
+        mes,
+        ano,
+      });
+    }
+  }
+  return porResponsavel;
+};
+
 export const dispararCobrancasService = async (
   gatilho: GatilhoCobranca,
   dryRun: boolean,
 ): Promise<IResultadoDisparoCobrancas> => {
-  await db();
-
   const hoje = hojeMeiaNoiteBrasil();
   const fimMesCorrente = inicioMesBrasil(
     hoje.getUTCFullYear(),
     hoje.getUTCMonth() + 2,
   );
 
-  // O sistema pré-gera as 12 competências do ano (`gerarMensalidadesAno`) —
-  // filtrar só por `status` cobraria dezembro em fevereiro. `vencimento`
-  // limita ao mês corrente pra dentro.
-  const candidatas = (await MensalidadeRepository.find({
-    status: { $in: ["aberto", "atrasado"] },
+  const candidatas = await MensalidadeRepository.find({
+    status: { $in: STATUS_EM_ABERTO },
     vencimento: { $lt: fimMesCorrente },
-  })) as IMensalidade[];
+  });
 
-  // Idempotência: mesmo gatilho já disparado hoje não redispara.
-  const pendentes = candidatas.filter(
-    (mensalidade) =>
-      !(mensalidade.cobrancas ?? []).some(
-        (cobranca) =>
-          cobranca.gatilho === gatilho &&
-          new Date(cobranca.enviadaEm) >= hoje,
-      ),
-  );
+  const jaCobradaHoje = ({ cobrancas = [] }: IMensalidade) =>
+    cobrancas.some(
+      (cobranca) =>
+        cobranca.gatilho === gatilho && new Date(cobranca.enviadaEm) >= hoje,
+    );
+  const pendentes = candidatas.filter((item) => !jaCobradaHoje(item));
 
   if (pendentes.length === 0) {
     return {
@@ -75,79 +92,46 @@ export const dispararCobrancasService = async (
     };
   }
 
-  const criancaIds = [
-    ...new Set(pendentes.map((mensalidade) => String(mensalidade.criancaId))),
-  ];
-  const criancas = (await CriancaRepository.find(
-    { _id: { $in: criancaIds } },
-    { nome: 1, responsaveis: 1 },
-  )) as ICrianca[];
-  const criancaById = new Map(
-    criancas.map((crianca) => [String(crianca._id), crianca]),
-  );
-
-  // `usuarioId` é ObjectId em runtime (schema de `criancas`/`dispositivos`) —
-  // toda chave de Map/Set abaixo usa `String(...)` explícito, diferente do
-  // padrão usado em filtro de query Mongo (que faz cast automático).
-  const porResponsavel = new Map<string, ItemCobranca[]>();
-  for (const mensalidade of pendentes) {
-    const crianca = criancaById.get(String(mensalidade.criancaId));
-    if (!crianca) continue;
-    const usuarioIds = (crianca.responsaveis ?? [])
-      .map((responsavel) => responsavel.usuarioId)
-      .filter((usuarioId): usuarioId is string => Boolean(usuarioId))
-      .map((usuarioId) => String(usuarioId));
-
-    for (const usuarioId of usuarioIds) {
-      const itens = porResponsavel.get(usuarioId) ?? [];
-      itens.push({
-        criancaNome: crianca.nome,
-        mes: mensalidade.mes,
-        ano: mensalidade.ano,
-      });
-      porResponsavel.set(usuarioId, itens);
-    }
-  }
-
+  const porResponsavel = await agruparPorResponsavel(pendentes);
   const usuarioIds = [...porResponsavel.keys()];
-  const dispositivos = usuarioIds.length
-    ? ((await DispositivoRepository.find({
-        usuarioId: { $in: usuarioIds },
-      })) as IDispositivo[])
-    : [];
-  const comToken = new Set(
-    dispositivos.map((dispositivo) => String(dispositivo.usuarioId)),
-  );
-  const semToken = usuarioIds.filter((usuarioId) => !comToken.has(usuarioId));
 
-  if (dryRun) {
-    return {
-      dryRun: true,
-      responsaveisNotificados: usuarioIds.length - semToken.length,
-      responsaveisSemToken: semToken.length,
-      mensalidadesAtualizadas: 0,
-    };
-  }
+  const dispositivos = await DispositivoRepository.find({
+    usuarioId: { $in: usuarioIds },
+  });
+  const notificados = idsUnicos(
+    dispositivos.map((dispositivo) => dispositivo.usuarioId),
+  ).length;
+  const resultado = {
+    dryRun,
+    responsaveisNotificados: notificados,
+    responsaveisSemToken: usuarioIds.length - notificados,
+  };
+
+  if (dryRun) return { ...resultado, mensalidadesAtualizadas: 0 };
 
   await Promise.all(
-    usuarioIds.map((usuarioId) =>
+    [...porResponsavel].map(([usuarioId, itens]) =>
       enviarNotificacao([usuarioId], {
         titulo: "Aquarela Kids",
-        corpo: corpoNotificacao(porResponsavel.get(usuarioId)!),
+        corpo: corpoNotificacao(itens),
         dados: { tipo: "cobranca", url: "/financeiro" },
       }),
     ),
   );
 
-  const agora = new Date();
-  await MensalidadeRepository.model.bulkWrite(
+  const cobranca: ICobranca = {
+    enviadaEm: new Date(),
+    canal: "push",
+    gatilho,
+  };
+  await MensalidadeRepository.bulkWrite(
     pendentes.map((mensalidade) => ({
       updateOne: {
         filter: { _id: mensalidade._id },
         update: {
           $push: {
             cobrancas: {
-              $each: [{ enviadaEm: agora, canal: "push", gatilho }],
+              $each: [cobranca],
               $slice: -12,
             },
           },
@@ -156,10 +140,5 @@ export const dispararCobrancasService = async (
     })),
   );
 
-  return {
-    dryRun: false,
-    responsaveisNotificados: usuarioIds.length - semToken.length,
-    responsaveisSemToken: semToken.length,
-    mensalidadesAtualizadas: pendentes.length,
-  };
+  return { ...resultado, mensalidadesAtualizadas: pendentes.length };
 };

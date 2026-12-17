@@ -41,7 +41,6 @@ Perfil de app espelhando o Cognito.
   nome, email (idx, unique),
   papel: "admin" | "coordenacao" | "professor" | "responsavel",
   telefone?,
-  professorId?: ObjectId,        // se papel=professor
   criancasVinculadas?: [ObjectId],// se papel=responsavel (atalho de leitura)
   createdAt, updatedAt
 }
@@ -67,7 +66,7 @@ Perfil de app espelhando o Cognito.
     cuidadosEspeciais?: string,
     observacoes?: string
   },
-  financeiro: { planoId?: ObjectId, valorMensalidade: number, diaVencimento: number },
+  financeiro: { planoId?: string, valorMensalidade: number, diaVencimento: number },
   consentimentoLgpd: { aceito: boolean, aceitoEm: Date },  // QA-03
   auditoria: [{ usuarioId: ObjectId, alteradoEm: Date, campos: [string] }],  // CAD-09
   createdAt, updatedAt
@@ -148,7 +147,7 @@ Perfil de app espelhando o Cognito.
 > (`npm run migrate:turmas-professorIds`) converte o acervo já gravado
 > (`professorIds = [professorId]`, unset do campo antigo). Ownership por turma
 > deixou de ser igualdade e virou `includes` — `getTurmaById`, `listTurmas`,
-> `listCriancas`, `getCriancaById`, `listAvisos`, `agendaAccess`, `mensagemAccess`.
+> `listCriancas`, `getCriancaById`, `listAvisos`, via `src/services/shared/turmaAccess.ts`.
 > `planosAula.professorId` mudou de significado: era "o professor da turma"
 > (derivado), agora é **o autor** do plano — não recalcula se o plano muda de
 > turma. `DELETE /professores/{id}` só bloqueia se o professor for o **único** de
@@ -208,7 +207,6 @@ Uma por criança + competência (mês/ano).
   valor: number,
   status: "pendente" | "pago" | "expirado" | "falhou",
   pixCopiaECola?: string, qrBase64?: string,
-  reciboUrl?: string,               // S3
   recebidoPor?: ObjectId,           // usuarios (admin) — só quando provedor="manual"
   pagoEm?: Date, createdAt, updatedAt
 }

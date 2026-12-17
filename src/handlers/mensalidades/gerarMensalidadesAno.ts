@@ -1,4 +1,4 @@
-import { gerarMensalidadesAnoService } from "../../services/mensalidades/gerarMensalidadesAno";
+import { gerarMensalidadesAnoService } from "../../services/mensalidades/gerarMensalidades";
 
 export const execute = async (): Promise<void> => {
   const now = new Date();

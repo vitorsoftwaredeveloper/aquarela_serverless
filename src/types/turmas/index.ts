@@ -26,10 +26,4 @@ export interface ICreateTurmaPayload {
   capacidade?: number;
 }
 
-export interface IUpdateTurmaPayload {
-  nome?: string;
-  descricao?: string;
-  faixaEtaria?: { min: number; max: number };
-  professorIds?: string[];
-  capacidade?: number;
-}
+export type IUpdateTurmaPayload = Partial<ICreateTurmaPayload>;

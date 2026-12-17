@@ -1,6 +1,5 @@
 import { PagamentoRepository } from "../../repositories/pagamento.repository";
-import { processarWebhookMercadoPago } from "../webhooks/processarWebhookMercadoPago";
-import { IPagamento } from "../../types/pagamentos";
+import { sincronizarComProvedor } from "./sincronizarComProvedor";
 
 const MAX_TENTATIVAS_RECONCILIACAO = 2;
 
@@ -9,20 +8,18 @@ export const reconciliarPagamentosPendentesService = async (): Promise<{
   confirmados: number;
   removidos: number;
 }> => {
-  const pendentes = (await PagamentoRepository.find({
+  const pendentes = await PagamentoRepository.find({
     status: "pendente",
     providerPaymentId: { $exists: true },
-  })) as IPagamento[];
+  });
 
   let confirmados = 0;
   let removidos = 0;
   for (const pagamento of pendentes) {
     try {
-      await processarWebhookMercadoPago(pagamento.providerPaymentId as string);
+      await sincronizarComProvedor(pagamento.providerPaymentId as string);
 
-      const atualizado = (await PagamentoRepository.findById(
-        pagamento._id,
-      )) as IPagamento | null;
+      const atualizado = await PagamentoRepository.findById(pagamento._id);
 
       if (!atualizado || atualizado.status !== "pendente") {
         confirmados += 1;

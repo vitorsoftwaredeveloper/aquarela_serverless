@@ -38,27 +38,56 @@ const ROTAS_FINANCEIRAS_OU_DE_USUARIOS = [
   /^usuarios\/(createUsuario|getUsuarioById|listUsuarios|redefinirSenhaUsuario|removeUsuario|updateUsuario)\.ts$/,
 ];
 
-const handlersComPapeis = listarHandlers(HANDLERS_DIR)
-  .map((arquivo) => ({
-    rota: relative(HANDLERS_DIR, arquivo),
-    papeis: papeisDoHandler(arquivo),
-  }))
-  .filter((h): h is { rota: string; papeis: string[] } => h.papeis !== null);
+const SEM_PAPEL_EXIGIDO = [
+  "anexos/limparAnexosOrfaos.ts",
+  "auth/customMessage.ts",
+  "configPrecos/listPlanos.ts",
+  "criancas/notificarAniversariantes.ts",
+  "financeiro/dispararCobrancas.ts",
+  "financeiro/marcarInadimplentes.ts",
+  "manutencao/limparDadosAnoAnterior.ts",
+  "mensalidades/gerarMensalidades.ts",
+  "mensalidades/gerarMensalidadesAno.ts",
+  "pagamentos/reconciliarPagamentosPendentes.ts",
+  "pagamentos/removerPagamentosNaoPagos.ts",
+  "simulador/simular.ts",
+  "webhooks/mercadopago.ts",
+];
+
+const handlers = listarHandlers(HANDLERS_DIR).map((arquivo) => ({
+  rota: relative(HANDLERS_DIR, arquivo),
+  papeis: papeisDoHandler(arquivo),
+}));
+
+const protegidos = handlers.filter(
+  (h): h is { rota: string; papeis: string[] } => h.papeis !== null,
+);
 
 const ehRestrita = (rota: string) =>
   ROTAS_FINANCEIRAS_OU_DE_USUARIOS.some((regra) => regra.test(rota));
 
-describe("matriz de acesso da coordenação", () => {
+describe("matriz de acesso", () => {
+  it("só crons, gatilhos e rotas públicas conhecidas dispensam papel", () => {
+    expect(
+      handlers.filter((h) => h.papeis === null).map((h) => h.rota).sort(),
+    ).toEqual(SEM_PAPEL_EXIGIDO);
+  });
+
+  it.each(protegidos.map((h) => [h.rota, h.papeis]))(
+    "%s declara papéis que o teste consegue ler",
+    (_rota, papeis) => {
+      expect(papeis).not.toHaveLength(0);
+    },
+  );
+
   it.each(
-    handlersComPapeis
-      .filter((h) => ehRestrita(h.rota) && h.papeis.includes("admin"))
-      .map((h) => [h.rota, h.papeis]),
+    protegidos.filter((h) => ehRestrita(h.rota)).map((h) => [h.rota, h.papeis]),
   )("%s fica fora do alcance da coordenação", (_rota, papeis) => {
     expect(papeis).not.toContain("coordenacao");
   });
 
   it.each(
-    handlersComPapeis
+    protegidos
       .filter((h) => !ehRestrita(h.rota) && h.papeis.includes("admin"))
       .map((h) => [h.rota, h.papeis]),
   )("%s libera a coordenação junto com o admin", (_rota, papeis) => {

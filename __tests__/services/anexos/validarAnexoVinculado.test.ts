@@ -1,4 +1,7 @@
-import { validarAnexoVinculado } from "../../../src/services/anexos/validarAnexoVinculado";
+import {
+  validarAnexosVinculados,
+  validarAnexoVinculado,
+} from "../../../src/services/anexos/validarAnexoVinculado";
 import { headObject } from "../../../src/libs/s3";
 
 jest.mock("../../../src/libs/s3");
@@ -56,6 +59,27 @@ describe("validarAnexoVinculado", () => {
 
     await expect(
       validarAnexoVinculado("mensagem", anexo),
+    ).rejects.toMatchObject({ code: "ANEXO_INVALIDO" });
+  });
+});
+
+describe("validarAnexosVinculados", () => {
+  it.each([undefined, null, []])("aceita registro sem anexos (%p)", async (anexos) => {
+    await expect(
+      validarAnexosVinculados("mensagem", anexos),
+    ).resolves.toBeUndefined();
+  });
+
+  it("recusa a lista quando qualquer anexo é inválido", async () => {
+    (headObject as jest.Mock)
+      .mockResolvedValueOnce({
+        contentType: "application/pdf",
+        contentLength: 1024,
+      })
+      .mockResolvedValueOnce(null);
+
+    await expect(
+      validarAnexosVinculados("mensagem", [anexo, anexo]),
     ).rejects.toMatchObject({ code: "ANEXO_INVALIDO" });
   });
 });

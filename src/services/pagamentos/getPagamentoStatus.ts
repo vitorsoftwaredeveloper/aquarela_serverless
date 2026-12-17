@@ -1,9 +1,9 @@
 import { PagamentoRepository } from "../../repositories/pagamento.repository";
 import { IPagamento } from "../../types/pagamentos";
 import { IUsuario } from "../../types/usuarios";
-import { loadCriancaParaFinanceiro } from "../shared/financeiroAccess";
-import { httpError, STATUS_CODE } from "../../utils/errors";
-import { processarWebhookMercadoPago } from "../webhooks/processarWebhookMercadoPago";
+import { loadCriancaAcessivel } from "../shared/criancaAccess";
+import { buscarPagamento } from "./buscarPagamento";
+import { sincronizarComProvedor } from "./sincronizarComProvedor";
 
 const INTERVALO_MINIMO_CONSULTA_PROVEDOR_MS = 10_000;
 
@@ -23,56 +23,44 @@ const deveConsultarProvedor = (pagamento: IPagamento): boolean => {
   );
 };
 
+const sincronizar = async (pagamento: IPagamento): Promise<void> => {
+  try {
+    await PagamentoRepository.updateOne(
+      { _id: pagamento._id },
+      { $set: { ultimaConsultaProvedorEm: new Date() } },
+    );
+    await sincronizarComProvedor(pagamento.providerPaymentId as string);
+  } catch (error) {
+    console.error("consulta ao MercadoPago no polling de status falhou", {
+      txid: pagamento.txid,
+      providerPaymentId: pagamento.providerPaymentId,
+      message: (error as Error)?.message,
+    });
+  }
+};
+
+const semQrDepoisDePago = async (pagamento: IPagamento): Promise<IPagamento> => {
+  const { qrBase64, pixCopiaECola, ...semQr } = pagamento;
+  if (pagamento.status !== "pago" || !(qrBase64 || pixCopiaECola)) {
+    return pagamento;
+  }
+
+  await PagamentoRepository.updateOne(
+    { _id: pagamento._id },
+    { $unset: { qrBase64: "", pixCopiaECola: "" } },
+  );
+  return semQr;
+};
+
 export const getPagamentoStatusService = async (
   requester: IUsuario,
   txid: string,
-): Promise<IPagamento> => {
-  let pagamento = (await PagamentoRepository.findOne({
-    txid,
-  })) as IPagamento | null;
-  if (!pagamento) {
-    throw httpError(
-      STATUS_CODE.NOT_FOUND,
-      "NOT_FOUND",
-      "Pagamento não encontrado.",
-    );
-  }
+): Promise<IPagamento | null> => {
+  const pagamento = await buscarPagamento({ txid });
+  await loadCriancaAcessivel(requester, pagamento.criancaId);
 
-  await loadCriancaParaFinanceiro(requester, pagamento.criancaId);
+  if (!deveConsultarProvedor(pagamento)) return semQrDepoisDePago(pagamento);
 
-  if (deveConsultarProvedor(pagamento)) {
-    try {
-      await PagamentoRepository.updateOne(
-        { _id: pagamento._id },
-        { $set: { ultimaConsultaProvedorEm: new Date() } },
-      );
-
-      await processarWebhookMercadoPago(pagamento.providerPaymentId as string);
-
-      pagamento = (await PagamentoRepository.findOne({
-        txid,
-      })) as IPagamento | null;
-    } catch (error) {
-      console.error("consulta ao MercadoPago no polling de status falhou", {
-        txid,
-        providerPaymentId: pagamento?.providerPaymentId,
-        message: (error as Error)?.message,
-      });
-    }
-  }
-
-  if (
-    pagamento &&
-    pagamento.status === "pago" &&
-    (pagamento.qrBase64 || pagamento.pixCopiaECola)
-  ) {
-    await PagamentoRepository.updateOne(
-      { _id: pagamento._id },
-      { $unset: { qrBase64: "", pixCopiaECola: "" } },
-    );
-    delete pagamento.qrBase64;
-    delete pagamento.pixCopiaECola;
-  }
-
-  return pagamento as IPagamento;
+  await sincronizar(pagamento);
+  return PagamentoRepository.findOne({ txid });
 };

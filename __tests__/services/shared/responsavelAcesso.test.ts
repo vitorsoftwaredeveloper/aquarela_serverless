@@ -12,7 +12,6 @@ jest.mock("../../../src/services/usuarios/createUsuario", () => ({
 }));
 jest.mock("../../../src/libs/cognito", () => ({
   cognitoUserExists: jest.fn(),
-  emailEmUsoError: jest.fn(),
 }));
 
 const responsavel = (email: string, nome = "Ana") =>
@@ -45,7 +44,7 @@ describe("assertResponsaveisElegiveis", () => {
       assertResponsaveisElegiveis([
         responsavel("joao@exemplo.com", "João"),
         responsavel("nova@exemplo.com"),
-      ]),
+      ], []),
     ).resolves.toBeUndefined();
   });
 
@@ -55,7 +54,7 @@ describe("assertResponsaveisElegiveis", () => {
     });
 
     await expect(
-      assertResponsaveisElegiveis([responsavel("Carla@Exemplo.com")]),
+      assertResponsaveisElegiveis([responsavel("Carla@Exemplo.com")], []),
     ).rejects.toMatchObject({
       statusCode: 409,
       code: "EMAIL_IN_USE",
@@ -64,11 +63,22 @@ describe("assertResponsaveisElegiveis", () => {
     });
   });
 
+  it("não reavalia o email de quem já é responsável da criança", async () => {
+    mockUsuarioPorEmail({
+      "carla@exemplo.com": { _id: "u1", nome: "Carla", papel: "professor" },
+    });
+    const jaCadastrado = responsavel("carla@exemplo.com");
+
+    await expect(
+      assertResponsaveisElegiveis([jaCadastrado], [jaCadastrado]),
+    ).resolves.toBeUndefined();
+  });
+
   it("recusa email que só existe no Cognito", async () => {
     (cognitoUserExists as jest.Mock).mockResolvedValue(true);
 
     await expect(
-      assertResponsaveisElegiveis([responsavel("orfao@exemplo.com")]),
+      assertResponsaveisElegiveis([responsavel("orfao@exemplo.com")], []),
     ).rejects.toMatchObject({ statusCode: 409, code: "EMAIL_IN_USE" });
   });
 
@@ -77,7 +87,7 @@ describe("assertResponsaveisElegiveis", () => {
       assertResponsaveisElegiveis([
         responsavel("ana@exemplo.com"),
         responsavel(" ANA@exemplo.com ", "Pedro"),
-      ]),
+      ], []),
     ).rejects.toMatchObject({ statusCode: 400, code: "EMAIL_DUPLICADO" });
 
     expect(UsuarioRepository.findOne).not.toHaveBeenCalled();

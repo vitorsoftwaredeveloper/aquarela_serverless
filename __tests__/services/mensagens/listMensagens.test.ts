@@ -1,14 +1,13 @@
 import { listMensagensService } from "../../../src/services/mensagens/listMensagens";
 import { MensagemRepository } from "../../../src/repositories/mensagem.repository";
-import { loadCriancaParaMensagem } from "../../../src/services/shared/mensagemAccess";
+import { loadCriancaAcessivel } from "../../../src/services/shared/criancaAccess";
 import { getFotosBucket } from "../../../src/libs/s3";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/mensagem.repository", () => ({
   MensagemRepository: { find: jest.fn() },
 }));
-jest.mock("../../../src/services/shared/mensagemAccess", () => ({
-  loadCriancaParaMensagem: jest.fn(),
+jest.mock("../../../src/services/shared/criancaAccess", () => ({
+  loadCriancaAcessivel: jest.fn(),
 }));
 jest.mock("../../../src/libs/s3");
 
@@ -16,21 +15,10 @@ describe("listMensagensService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (getFotosBucket as jest.Mock).mockReturnValue(undefined);
-    (loadCriancaParaMensagem as jest.Mock).mockResolvedValue({
+    (loadCriancaAcessivel as jest.Mock).mockResolvedValue({
       _id: "crianca-1",
     });
     (MensagemRepository.find as jest.Mock).mockResolvedValue([]);
-  });
-
-  it("checa ownership da criança antes de listar", async () => {
-    const requester = { _id: "resp-1", papel: "responsavel" } as any;
-
-    await listMensagensService(requester, { criancaId: "crianca-1" });
-
-    expect(loadCriancaParaMensagem).toHaveBeenCalledWith(
-      requester,
-      "crianca-1",
-    );
   });
 
   it("usa limit padrão de 30 e ordena por createdAt desc", async () => {

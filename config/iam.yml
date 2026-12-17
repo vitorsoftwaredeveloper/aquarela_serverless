@@ -1,0 +1,63 @@
+lerFotos:
+  Effect: Allow
+  Action:
+    - s3:GetObject
+  Resource:
+    - ${self:custom.fotosObjectArn}
+
+gravarFotos:
+  Effect: Allow
+  Action:
+    - s3:GetObject
+    - s3:PutObject
+    - s3:DeleteObject
+  Resource:
+    - ${self:custom.fotosObjectArn}
+
+apagarFotos:
+  Effect: Allow
+  Action:
+    - s3:DeleteObject
+  Resource:
+    - ${self:custom.fotosObjectArn}
+
+lerChaveCriptografia:
+  Effect: Allow
+  Action:
+    - ssm:GetParameter
+  Resource:
+    - ${self:custom.ssmParameterArn}/encryption_key
+    - ${self:custom.ssmParameterArn}/*/encryption_key
+
+lerCredencialFirebase:
+  Effect: Allow
+  Action:
+    - ssm:GetParameter
+  Resource:
+    - ${self:custom.ssmParameterArn}/firebase_service_account
+    - ${self:custom.ssmParameterArn}/*/firebase_service_account
+
+lerTokenMercadoPago:
+  Effect: Allow
+  Action:
+    - ssm:GetParameter
+  Resource:
+    - ${self:custom.ssmParameterArn}/mercadopago_access_token
+    - ${self:custom.ssmParameterArn}/*/mercadopago_access_token
+
+criarContaComRollback:
+  Effect: Allow
+  Action:
+    - cognito-idp:AdminCreateUser
+    - cognito-idp:AdminAddUserToGroup
+    - cognito-idp:AdminGetUser
+    - cognito-idp:AdminDeleteUser
+  Resource:
+    - ${self:custom.environment.COGNITO_USER_POOL_ARN}
+
+removerConta:
+  Effect: Allow
+  Action:
+    - cognito-idp:AdminDeleteUser
+  Resource:
+    - ${self:custom.environment.COGNITO_USER_POOL_ARN}

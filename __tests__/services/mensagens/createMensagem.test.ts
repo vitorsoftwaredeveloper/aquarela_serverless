@@ -2,23 +2,22 @@ import { createMensagemService } from "../../../src/services/mensagens/createMen
 import { MensagemRepository } from "../../../src/repositories/mensagem.repository";
 import { TurmaRepository } from "../../../src/repositories/turma.repository";
 import { ProfessorRepository } from "../../../src/repositories/professor.repository";
-import { loadCriancaParaMensagem } from "../../../src/services/shared/mensagemAccess";
+import { loadCriancaAcessivel } from "../../../src/services/shared/criancaAccess";
 import { validarAnexosVinculados } from "../../../src/services/anexos/validarAnexoVinculado";
 import { enviarNotificacao } from "../../../src/services/notificacoes/enviarNotificacao";
 import { getFotosBucket } from "../../../src/libs/s3";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/mensagem.repository", () => ({
-  MensagemRepository: { insertOne: jest.fn(), findById: jest.fn() },
+  MensagemRepository: { insertOne: jest.fn() },
 }));
 jest.mock("../../../src/repositories/turma.repository", () => ({
   TurmaRepository: { findById: jest.fn() },
 }));
 jest.mock("../../../src/repositories/professor.repository", () => ({
-  ProfessorRepository: { findById: jest.fn(), find: jest.fn() },
+  ProfessorRepository: { find: jest.fn() },
 }));
-jest.mock("../../../src/services/shared/mensagemAccess", () => ({
-  loadCriancaParaMensagem: jest.fn(),
+jest.mock("../../../src/services/shared/criancaAccess", () => ({
+  loadCriancaAcessivel: jest.fn(),
 }));
 jest.mock("../../../src/services/anexos/validarAnexoVinculado", () => ({
   validarAnexosVinculados: jest.fn(),
@@ -39,11 +38,8 @@ describe("createMensagemService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (getFotosBucket as jest.Mock).mockReturnValue(undefined);
-    (loadCriancaParaMensagem as jest.Mock).mockResolvedValue(criancaComTurma);
+    (loadCriancaAcessivel as jest.Mock).mockResolvedValue(criancaComTurma);
     (MensagemRepository.insertOne as jest.Mock).mockResolvedValue({
-      _id: "msg-1",
-    });
-    (MensagemRepository.findById as jest.Mock).mockResolvedValue({
       _id: "msg-1",
       criancaId: "crianca-1",
       anexos: [],
@@ -99,27 +95,36 @@ describe("createMensagemService", () => {
     );
   });
 
-  it("valida anexos vinculados antes de gravar, quando houver", async () => {
+  it("não grava a mensagem quando um anexo é inválido", async () => {
+    (validarAnexosVinculados as jest.Mock).mockRejectedValueOnce(
+      new Error("ANEXO_INVALIDO"),
+    );
     const requester = {
       _id: "professor-1",
       papel: "professor",
       nome: "Ana",
     } as any;
-    const anexos = [
-      { key: "mensagens/a.pdf", nome: "a.pdf", contentType: "application/pdf", tamanho: 10 },
-    ];
 
-    await createMensagemService(requester, {
-      criancaId: "crianca-1",
-      corpo: "Segue o atestado",
-      anexos,
-    });
+    await expect(
+      createMensagemService(requester, {
+        criancaId: "crianca-1",
+        corpo: "Segue o atestado",
+        anexos: [
+          {
+            key: "mensagens/a.pdf",
+            nome: "a.pdf",
+            contentType: "application/pdf",
+            tamanho: 10,
+          },
+        ],
+      }),
+    ).rejects.toThrow("ANEXO_INVALIDO");
 
-    expect(validarAnexosVinculados).toHaveBeenCalledWith("mensagem", anexos);
+    expect(MensagemRepository.insertOne).not.toHaveBeenCalled();
   });
 
   it("não notifica ninguém quando a criança não tem turma e quem envia é o responsável", async () => {
-    (loadCriancaParaMensagem as jest.Mock).mockResolvedValue({
+    (loadCriancaAcessivel as jest.Mock).mockResolvedValue({
       ...criancaComTurma,
       turmaId: undefined,
     });

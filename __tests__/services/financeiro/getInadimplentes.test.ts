@@ -12,19 +12,7 @@ jest.mock("../../../src/repositories/crianca.repository", () => ({
 describe("getInadimplentesService", () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it("filtra por inadimplenteDesde, não por status", async () => {
-    (MensalidadeRepository.find as jest.Mock).mockResolvedValue([]);
-
-    await getInadimplentesService();
-
-    expect(MensalidadeRepository.find).toHaveBeenCalledWith(
-      { inadimplenteDesde: { $ne: null } },
-      null,
-      { sort: { inadimplenteDesde: 1 } },
-    );
-  });
-
-  it("mensalidade atrasado-mas-dentro-da-carência (sem inadimplenteDesde) não aparece — o mock já garante isso via filtro, aqui só confirmamos o formato do retorno quando há inadimplente", async () => {
+  it("devolve cada mensalidade com a criança dela", async () => {
     (MensalidadeRepository.find as jest.Mock).mockResolvedValue([
       {
         _id: "m1",

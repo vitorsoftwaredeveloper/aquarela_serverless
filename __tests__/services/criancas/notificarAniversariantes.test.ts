@@ -4,11 +4,10 @@ import { TurmaRepository } from "../../../src/repositories/turma.repository";
 import { ProfessorRepository } from "../../../src/repositories/professor.repository";
 import { enviarNotificacao } from "../../../src/services/notificacoes/enviarNotificacao";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/crianca.repository", () => ({
   CriancaRepository: {
     find: jest.fn(),
-    model: { updateMany: jest.fn() },
+    updateMany: jest.fn(),
   },
 }));
 jest.mock("../../../src/repositories/turma.repository", () => ({
@@ -60,7 +59,7 @@ describe("notificarAniversariantesService", () => {
       turmasNotificadas: 0,
     });
     expect(enviarNotificacao).not.toHaveBeenCalled();
-    expect(CriancaRepository.model.updateMany).not.toHaveBeenCalled();
+    expect(CriancaRepository.updateMany).not.toHaveBeenCalled();
   });
 
   it("agrupa por responsável — 1 push por pessoa mesmo com mais de um filho aniversariante", async () => {
@@ -147,7 +146,7 @@ describe("notificarAniversariantesService", () => {
 
     await notificarAniversariantesService();
 
-    expect(CriancaRepository.model.updateMany).toHaveBeenCalledWith(
+    expect(CriancaRepository.updateMany).toHaveBeenCalledWith(
       { _id: { $in: ["c1", "c2"] } },
       { $set: { ultimoAniversarioNotificadoEm: AGORA } },
     );

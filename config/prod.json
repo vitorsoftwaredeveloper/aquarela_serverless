@@ -1,7 +1,6 @@
 {
   "environment": {
     "DB": "/aquarela_serverless/prod/db",
-    "SERVICE": "aquarela_serverless",
     "COGNITO_URL": "${ssm:/aquarela_serverless/prod/cognito_url}",
     "CLIENT_ID": "${ssm:/aquarela_serverless/prod/client_id}",
     "USER_POOL_ID": "${ssm:/aquarela_serverless/prod/user_pool_id}",

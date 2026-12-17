@@ -20,11 +20,4 @@ export interface ICreatePlanoAulaPayload {
   materiais?: string[];
 }
 
-export interface IUpdatePlanoAulaPayload {
-  turmaId?: string;
-  titulo?: string;
-  descricao?: string;
-  data?: string;
-  objetivos?: string[];
-  materiais?: string[];
-}
+export type IUpdatePlanoAulaPayload = Partial<ICreatePlanoAulaPayload>;

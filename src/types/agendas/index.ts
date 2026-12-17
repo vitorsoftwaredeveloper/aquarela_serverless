@@ -1,11 +1,17 @@
 import { IAnexoReferencia } from "../anexos";
 
-export type Refeicao = "cafe" | "almoco" | "lanche" | "janta";
-export type Aceitacao = "tudo" | "parte" | "recusou";
-export type Humor = "feliz" | "tranquilo" | "neutro" | "choroso";
-export type TipoIntercorrencia = "febre" | "queda" | "doenca" | "outro";
-export type StatusTarefaCasa = "feito" | "nao_feito" | "incompleto";
-export type StatusPresenca = "presente" | "falta" | "atrasado";
+export const REFEICOES = ["cafe", "almoco", "lanche", "janta"] as const;
+export type Refeicao = (typeof REFEICOES)[number];
+export const ACEITACOES = ["tudo", "parte", "recusou"] as const;
+export type Aceitacao = (typeof ACEITACOES)[number];
+export const HUMORES = ["feliz", "tranquilo", "neutro", "choroso"] as const;
+export type Humor = (typeof HUMORES)[number];
+export const TIPOS_INTERCORRENCIA = ["febre", "queda", "doenca", "outro"] as const;
+export type TipoIntercorrencia = (typeof TIPOS_INTERCORRENCIA)[number];
+export const STATUS_TAREFA_CASA = ["feito", "nao_feito", "incompleto"] as const;
+export type StatusTarefaCasa = (typeof STATUS_TAREFA_CASA)[number];
+export const STATUS_PRESENCA = ["presente", "falta", "atrasado"] as const;
+export type StatusPresenca = (typeof STATUS_PRESENCA)[number];
 
 export interface IAlimentacaoItem {
   refeicao: Refeicao;
@@ -95,21 +101,10 @@ export interface ICreateAgendaPayload {
   anexos?: IAnexoReferencia[];
 }
 
-export interface IUpdateAgendaPayload {
-  alimentacao?: IAlimentacaoItem[];
-  sono?: ISonoItem[];
-  atividades?: string[];
-  humor?: Humor;
-  higiene?: IHigiene;
-  medicacoesAdministradas?: IMedicacaoAdministrada[];
-  intercorrencias?: IIntercorrencia[];
-  observacoes?: string;
-  tarefaCasa?: ITarefaCasa;
-  presenca?: IPresenca;
-  anexos?: IAnexoReferencia[];
-}
+export type IUpdateAgendaPayload = Partial<
+  Omit<ICreateAgendaPayload, "criancaId" | "data">
+>;
 
-/** Contagem de presença por status num período (AG2-09). */
 export interface IFrequenciaAgenda {
   criancaId: string;
   de: string;

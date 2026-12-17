@@ -1,7 +1,6 @@
 {
   "environment": {
     "DB": "/aquarela_serverless/staging/db",
-    "SERVICE": "aquarela_serverless",
     "COGNITO_URL": "${ssm:/aquarela_serverless/staging/cognito_url}",
     "CLIENT_ID": "${ssm:/aquarela_serverless/staging/client_id}",
     "USER_POOL_ID": "${ssm:/aquarela_serverless/staging/user_pool_id}",

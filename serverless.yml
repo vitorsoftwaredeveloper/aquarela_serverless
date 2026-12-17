@@ -13,40 +13,7 @@ custom:
   fotosBucket: ${self:service}-${self:provider.stage}-fotos-${aws:accountId}
   fotosBucketArn: arn:aws:s3:::${self:custom.fotosBucket}
   fotosObjectArn: arn:aws:s3:::${self:custom.fotosBucket}/*
-  fotosLeituraIamStatements:
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
-  fotosEscritaIamStatements:
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-        - s3:PutObject
-        - s3:DeleteObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
-  fotosLimpezaIamStatements:
-    - Effect: Allow
-      Action:
-        - s3:ListBucket
-      Resource:
-        - ${self:custom.fotosBucketArn}
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-        - s3:DeleteObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
-
-  encryptionKeyIamStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+  iam: ${file(./config/iam.yml)}
 
 package:
   individually: true
@@ -191,8 +158,8 @@ resources:
               Principal: "*"
               Action: s3:*
               Resource:
-                - arn:aws:s3:::${self:custom.fotosBucket}
-                - arn:aws:s3:::${self:custom.fotosBucket}/*
+                - ${self:custom.fotosBucketArn}
+                - ${self:custom.fotosObjectArn}
               Condition:
                 Bool:
                   aws:SecureTransport: false

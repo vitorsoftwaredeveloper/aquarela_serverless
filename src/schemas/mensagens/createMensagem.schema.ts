@@ -1,27 +1,20 @@
 import { JSONSchemaType } from "ajv";
-import { ICreateMensagemPayload } from "../../types/mensagens";
-
-const anexoSchema = {
-  type: "object",
-  properties: {
-    key: { type: "string", minLength: 1 },
-    nome: { type: "string", minLength: 1 },
-    contentType: { type: "string", minLength: 1 },
-    tamanho: { type: "number", exclusiveMinimum: 0 },
-  },
-  required: ["key", "nome", "contentType", "tamanho"],
-  additionalProperties: false,
-} as const;
+import { MAX_ANEXOS } from "../../types/anexos";
+import {
+  ICreateMensagemPayload,
+  TAMANHO_MAXIMO_MENSAGEM,
+} from "../../types/mensagens";
+import { anexoSchema } from "../shared/anexo.schema";
 
 export const createMensagemSchema: JSONSchemaType<ICreateMensagemPayload> = {
   type: "object",
   properties: {
     criancaId: { type: "string", minLength: 1 },
-    corpo: { type: "string", minLength: 1, maxLength: 2000 },
+    corpo: { type: "string", minLength: 1, maxLength: TAMANHO_MAXIMO_MENSAGEM },
     anexos: {
       type: "array",
       items: anexoSchema,
-      maxItems: 5,
+      maxItems: MAX_ANEXOS,
       nullable: true,
     },
   },

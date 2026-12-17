@@ -8,12 +8,11 @@ import { CriancaRepository } from "../../../src/repositories/crianca.repository"
 import { TurmaRepository } from "../../../src/repositories/turma.repository";
 import { RelatorioAnualRepository } from "../../../src/repositories/relatorioAnual.repository";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/pagamento.repository", () => ({
-  PagamentoRepository: { model: { aggregate: jest.fn() } },
+  PagamentoRepository: { aggregate: jest.fn() },
 }));
 jest.mock("../../../src/repositories/despesa.repository", () => ({
-  DespesaRepository: { model: { aggregate: jest.fn() } },
+  DespesaRepository: { aggregate: jest.fn() },
 }));
 jest.mock("../../../src/repositories/crianca.repository", () => ({
   CriancaRepository: { find: jest.fn() },
@@ -30,10 +29,10 @@ const mockAgregacoes = (options: {
   despesasPorMes?: unknown[];
   pagamentosPorCriancaMes?: unknown[];
 }) => {
-  (PagamentoRepository.model.aggregate as jest.Mock)
+  (PagamentoRepository.aggregate as jest.Mock)
     .mockResolvedValueOnce(options.pagamentosPorMes ?? [])
     .mockResolvedValueOnce(options.pagamentosPorCriancaMes ?? []);
-  (DespesaRepository.model.aggregate as jest.Mock).mockResolvedValue(
+  (DespesaRepository.aggregate as jest.Mock).mockResolvedValue(
     options.despesasPorMes ?? [],
   );
 };

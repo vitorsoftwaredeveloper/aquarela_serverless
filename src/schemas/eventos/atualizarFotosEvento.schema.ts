@@ -1,5 +1,8 @@
 import { JSONSchemaType } from "ajv";
-import { IAtualizarFotosPayload } from "../../types/eventos";
+import {
+  IAtualizarFotosPayload,
+  MAX_FOTOS_POR_EVENTO,
+} from "../../types/eventos";
 
 const fotoAtualizacaoSchema = {
   type: "object",
@@ -20,7 +23,7 @@ export const atualizarFotosEventoSchema: JSONSchemaType<IAtualizarFotosPayload> 
         type: "array",
         items: fotoAtualizacaoSchema,
         minItems: 1,
-        maxItems: 50,
+        maxItems: MAX_FOTOS_POR_EVENTO,
       },
     },
     required: ["fotos"],

@@ -2,7 +2,7 @@ import { Types } from "mongoose";
 import { AgendaRepository } from "../../repositories/agenda.repository";
 import { IFrequenciaAgenda } from "../../types/agendas";
 import { IUsuario } from "../../types/usuarios";
-import { loadCriancaParaLeituraAgenda } from "../shared/agendaAccess";
+import { loadCriancaAcessivel } from "../shared/criancaAccess";
 import { httpError, STATUS_CODE } from "../../utils/errors";
 
 interface IAgregadoPresenca {
@@ -23,7 +23,7 @@ export const getFrequenciaAgendaService = async (
   de: string,
   ate: string,
 ): Promise<IFrequenciaAgenda> => {
-  await loadCriancaParaLeituraAgenda(requester, criancaId);
+  await loadCriancaAcessivel(requester, criancaId);
 
   const inicio = new Date(de);
   const fim = new Date(ate);
@@ -35,7 +35,7 @@ export const getFrequenciaAgendaService = async (
     );
   }
 
-  const porStatus = await AgendaRepository.model.aggregate<IAgregadoPresenca>([
+  const porStatus = await AgendaRepository.aggregate<IAgregadoPresenca>([
     {
       $match: {
         criancaId: new Types.ObjectId(criancaId),

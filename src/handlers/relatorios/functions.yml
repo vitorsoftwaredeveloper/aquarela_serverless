@@ -1,7 +1,8 @@
 getRelatorioAnual:
   handler: src/handlers/relatorios/getRelatorioAnual.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.encryptionKeyIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: GET

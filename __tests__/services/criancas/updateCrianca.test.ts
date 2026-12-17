@@ -3,16 +3,16 @@ import { CriancaRepository } from "../../../src/repositories/crianca.repository"
 import { UsuarioRepository } from "../../../src/repositories/usuario.repository";
 import { createUsuarioService } from "../../../src/services/usuarios/createUsuario";
 import {
-  removerFotoDoBucket,
-  salvarFotoBase64,
-} from "../../../src/services/shared/fotoCrianca";
+  deleteObject,
+  getFotosBucket,
+  putObject,
+} from "../../../src/libs/s3";
 import { sincronizarMensalidadesNaoPagas } from "../../../src/services/mensalidades/sincronizarMensalidadesNaoPagas";
 
 jest.mock("../../../src/repositories/crianca.repository");
 jest.mock("../../../src/repositories/usuario.repository");
 jest.mock("../../../src/libs/cognito", () => ({
   cognitoUserExists: jest.fn().mockResolvedValue(false),
-  emailEmUsoError: jest.fn(),
 }));
 jest.mock("../../../src/services/usuarios/createUsuario", () => ({
   createUsuarioService: jest.fn(),
@@ -21,11 +21,7 @@ jest.mock(
   "../../../src/services/mensalidades/sincronizarMensalidadesNaoPagas",
   () => ({ sincronizarMensalidadesNaoPagas: jest.fn() }),
 );
-jest.mock("../../../src/services/shared/fotoCrianca", () => ({
-  salvarFotoBase64: jest.fn(),
-  removerFotoDoBucket: jest.fn(),
-  withFotoUrl: jest.fn(async (crianca: any) => crianca),
-}));
+jest.mock("../../../src/libs/s3");
 
 const admin = { _id: "admin-1", papel: "admin" } as any;
 const responsavel = {
@@ -34,7 +30,11 @@ const responsavel = {
   criancasVinculadas: ["crianca-1"],
 } as any;
 
-const FOTO = { contentType: "image/jpeg", base64: "AAAA" } as any;
+const FOTO = {
+  contentType: "image/jpeg" as const,
+  base64: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 1, 1, 1]).toString("base64"),
+};
+const KEY_NOVA_FOTO = /^criancas\/crianca-1\/[0-9a-f-]{36}\.jpg$/;
 
 const mockCrianca = (extra: Record<string, unknown> = {}) =>
   (CriancaRepository.findById as jest.Mock).mockResolvedValue({
@@ -48,9 +48,8 @@ const mockCrianca = (extra: Record<string, unknown> = {}) =>
 describe("updateCriancaService", () => {
   beforeEach(() => {
     mockCrianca();
-    (salvarFotoBase64 as jest.Mock).mockResolvedValue(
-      "criancas/crianca-1/nova.jpg",
-    );
+    (getFotosBucket as jest.Mock).mockReturnValue("bucket");
+    (putObject as jest.Mock).mockResolvedValue(undefined);
     (UsuarioRepository.findOne as jest.Mock).mockResolvedValue(null);
     (UsuarioRepository.updateOne as jest.Mock).mockResolvedValue(undefined);
     (createUsuarioService as jest.Mock).mockResolvedValue({
@@ -68,12 +67,12 @@ describe("updateCriancaService", () => {
     await updateCriancaService(admin, "crianca-1", { foto: FOTO });
 
     const [, update] = (CriancaRepository.updateOne as jest.Mock).mock.calls[0];
-    expect(update.$set.foto).toBe("criancas/crianca-1/nova.jpg");
+    expect(update.$set.foto).toMatch(KEY_NOVA_FOTO);
     expect(update.$set.auditoria[0]).toMatchObject({
       usuarioId: "admin-1",
       campos: ["foto"],
     });
-    expect(removerFotoDoBucket).toHaveBeenCalledWith(
+    expect(deleteObject).toHaveBeenCalledWith(
       "criancas/crianca-1/antiga.jpg",
     );
   });
@@ -85,22 +84,20 @@ describe("updateCriancaService", () => {
     });
 
     const [, update] = (CriancaRepository.updateOne as jest.Mock).mock.calls[0];
-    expect(update.$set.foto).toBe("criancas/crianca-1/nova.jpg");
+    expect(update.$set.foto).toMatch(KEY_NOVA_FOTO);
     expect(update.$set.nome).toBe("Diego Souza");
   });
 
   it("preserva o cadastro quando o upload da foto falha", async () => {
     mockCrianca({ foto: "criancas/crianca-1/antiga.jpg" });
-    (salvarFotoBase64 as jest.Mock).mockRejectedValue(
-      Object.assign(new Error("tipo inválido"), { statusCode: 422 }),
-    );
+    (putObject as jest.Mock).mockRejectedValue(new Error("S3 fora do ar"));
 
     await expect(
       updateCriancaService(admin, "crianca-1", { foto: FOTO }),
-    ).rejects.toMatchObject({ statusCode: 422 });
+    ).rejects.toThrow("S3 fora do ar");
 
     expect(CriancaRepository.updateOne).not.toHaveBeenCalled();
-    expect(removerFotoDoBucket).not.toHaveBeenCalled();
+    expect(deleteObject).not.toHaveBeenCalled();
   });
 
   it("propaga o novo financeiro para as mensalidades não pagas", async () => {

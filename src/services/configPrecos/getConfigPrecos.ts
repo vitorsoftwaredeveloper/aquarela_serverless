@@ -15,9 +15,9 @@ export const DIAS_CARENCIA_PADRAO = 10;
  * `PUT /config/precos`.
  */
 export const getConfigPrecosService = async (): Promise<IConfigPrecos> => {
-  const config = (await ConfigPrecosRepository.findOne({
+  const config = await ConfigPrecosRepository.findOne({
     _id: CONFIG_PRECOS_ID,
-  })) as IConfigPrecos | null;
+  });
 
   return {
     _id: CONFIG_PRECOS_ID,

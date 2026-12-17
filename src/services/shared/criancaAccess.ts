@@ -1,8 +1,11 @@
+import { CriancaRepository } from "../../repositories/crianca.repository";
 import { isGestao } from "../../types/auth";
 import { ICrianca, IResponsavel } from "../../types/criancas";
 import { IUsuario } from "../../types/usuarios";
 import { onlyDigits } from "../../utils/cpf";
-import { httpError, STATUS_CODE } from "../../utils/errors";
+import { exigirEncontrado, httpError, STATUS_CODE } from "../../utils/errors";
+import { assertSemCamposExclusivos } from "./camposExclusivos";
+import { assertProfessorDaTurma } from "./turmaAccess";
 
 /**
  * Vínculo responsável ↔ criança. Duas fontes porque `criancasVinculadas` no
@@ -20,25 +23,16 @@ export const isResponsavelDaCrianca = (
     (id) => String(id) === String(crianca._id),
   );
 
-/**
- * Campos que só o admin altera. `financeiro` fora daqui deixaria o
- * responsável baixar a própria mensalidade.
- */
-export const CAMPOS_EXCLUSIVOS_ADMIN = ["financeiro"] as const;
+export const buscarCrianca = async (criancaId: string): Promise<ICrianca> =>
+  exigirEncontrado(
+    await CriancaRepository.findById(criancaId),
+    "Criança não encontrada.",
+  );
 
-/**
- * Autoriza a edição do cadastro: admin edita qualquer criança e qualquer
- * campo; responsável edita só o próprio filho e só os campos não
- * exclusivos do admin. Turma não passa por aqui — muda por
- * `PATCH /criancas/{id}/turma`, que é admin-only.
- */
-export const assertPodeEditarCrianca = (
+export const assertResponsavelDaCrianca = (
   requester: IUsuario,
   crianca: ICrianca,
-  payload: Partial<Record<(typeof CAMPOS_EXCLUSIVOS_ADMIN)[number], unknown>>,
 ): void => {
-  if (isGestao(requester.papel)) return;
-
   if (!isResponsavelDaCrianca(crianca, requester)) {
     throw httpError(
       STATUS_CODE.FORBIDDEN,
@@ -46,35 +40,77 @@ export const assertPodeEditarCrianca = (
       "Acesso permitido apenas ao próprio filho.",
     );
   }
-
-  const bloqueados = CAMPOS_EXCLUSIVOS_ADMIN.filter(
-    (campo) => payload[campo] !== undefined,
-  );
-
-  if (bloqueados.length > 0) {
-    throw httpError(
-      STATUS_CODE.FORBIDDEN,
-      "FORBIDDEN",
-      `Apenas a administração pode alterar: ${bloqueados.join(", ")}.`,
-    );
-  }
 };
 
-const throwPodeRetirarExclusivoAdmin = (): never => {
-  throw httpError(
+const assertProfessorDaCrianca = async (
+  requester: IUsuario,
+  crianca: ICrianca,
+): Promise<void> => {
+  if (!crianca.turmaId) {
+    throw httpError(
+      STATUS_CODE.CONFLICT,
+      "CRIANCA_SEM_TURMA",
+      "Criança não está vinculada a uma turma.",
+    );
+  }
+  await assertProfessorDaTurma(requester, crianca.turmaId);
+};
+
+export const loadCriancaDaTurmaDoProfessor = async (
+  requester: IUsuario,
+  criancaId: string,
+): Promise<ICrianca> => {
+  const crianca = await buscarCrianca(criancaId);
+  await assertProfessorDaCrianca(requester, crianca);
+  return crianca;
+};
+
+export const loadCriancaAcessivel = async (
+  requester: IUsuario,
+  criancaId: string,
+): Promise<ICrianca> => {
+  const crianca = await buscarCrianca(criancaId);
+
+  if (requester.papel === "professor") {
+    await assertProfessorDaCrianca(requester, crianca);
+  }
+  if (requester.papel === "responsavel") {
+    assertResponsavelDaCrianca(requester, crianca);
+  }
+
+  return crianca;
+};
+
+/**
+ * Campos que só o admin altera. `financeiro` fora daqui deixaria o
+ * responsável baixar a própria mensalidade.
+ */
+const CAMPOS_EXCLUSIVOS_ADMIN = ["financeiro"] as const;
+
+export const assertPodeEditarCrianca = (
+  requester: IUsuario,
+  crianca: ICrianca,
+  payload: Partial<Record<(typeof CAMPOS_EXCLUSIVOS_ADMIN)[number], unknown>>,
+): void => {
+  if (isGestao(requester.papel)) return;
+
+  assertResponsavelDaCrianca(requester, crianca);
+  assertSemCamposExclusivos(payload, CAMPOS_EXCLUSIVOS_ADMIN);
+};
+
+const podeRetirarExclusivoAdmin = () =>
+  httpError(
     STATUS_CODE.FORBIDDEN,
     "PODE_RETIRAR_EXCLUSIVO_ADMIN",
     "Apenas a administração pode autorizar quem pode retirar a criança.",
   );
-};
 
-const throwResponsavelExclusivoAdmin = (): never => {
-  throw httpError(
+const responsavelExclusivoAdmin = () =>
+  httpError(
     STATUS_CODE.FORBIDDEN,
     "RESPONSAVEL_EXCLUSIVO_ADMIN",
     "Apenas a administração pode adicionar um novo responsável.",
   );
-};
 
 export const assertMutacaoResponsaveis = (
   requester: IUsuario,
@@ -107,14 +143,13 @@ export const assertMutacaoResponsaveis = (
       porUsuarioIdMatch &&
       porCpfMatch !== porUsuarioIdMatch
     ) {
-      throwResponsavelExclusivoAdmin();
+      throw responsavelExclusivoAdmin();
     }
 
     const existente = porCpfMatch ?? porUsuarioIdMatch;
 
     if (!existente) {
-      throwResponsavelExclusivoAdmin();
-      continue;
+      throw responsavelExclusivoAdmin();
     }
 
     casados.add(existente);
@@ -123,13 +158,13 @@ export const assertMutacaoResponsaveis = (
       String(existente.usuarioId ?? "") !== String(novo.usuarioId ?? "") ||
       existente.podeRetirar !== novo.podeRetirar
     ) {
-      throwPodeRetirarExclusivoAdmin();
+      throw podeRetirarExclusivoAdmin();
     }
   }
 
   for (const antigo of crianca.responsaveis) {
     if (antigo.podeRetirar && !casados.has(antigo)) {
-      throwPodeRetirarExclusivoAdmin();
+      throw podeRetirarExclusivoAdmin();
     }
   }
 };

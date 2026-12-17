@@ -1,10 +1,7 @@
 import { UsuarioRepository } from "../../repositories/usuario.repository";
-import { cognitoUserExists, emailEmUsoError } from "../../libs/cognito";
-import {
-  ContextoEmail,
-  IUsuario,
-  IVerificacaoEmail,
-} from "../../types/usuarios";
+import { cognitoUserExists } from "../../libs/cognito";
+import { ContextoEmail, IVerificacaoEmail } from "../../types/usuarios";
+import { emailEmUsoError } from "../../utils/errors";
 
 export const normalizarEmail = (email: string): string =>
   email.trim().toLowerCase();
@@ -15,9 +12,9 @@ export const verificarEmailService = async (
 ): Promise<IVerificacaoEmail> => {
   const emailNormalizado = normalizarEmail(email);
 
-  const usuario = (await UsuarioRepository.findOne({
+  const usuario = await UsuarioRepository.findOne({
     email: emailNormalizado,
-  })) as IUsuario | null;
+  });
 
   if (usuario) {
     const status =

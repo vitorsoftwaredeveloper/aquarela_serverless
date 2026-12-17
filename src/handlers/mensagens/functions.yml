@@ -4,19 +4,9 @@ createMensagem:
     FIREBASE_SERVICE_ACCOUNT: ${self:custom.environment.FIREBASE_SERVICE_ACCOUNT}
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/firebase_service_account
-        - ${self:custom.ssmParameterArn}/*/firebase_service_account
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
+    - ${self:custom.iam.lerCredencialFirebase}
+    - ${self:custom.iam.lerChaveCriptografia}
+    - ${self:custom.iam.lerFotos}
   events:
     - httpApi:
         method: POST
@@ -28,17 +18,8 @@ listMensagens:
   handler: src/handlers/mensagens/listMensagens.execute
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
+    - ${self:custom.iam.lerChaveCriptografia}
+    - ${self:custom.iam.lerFotos}
   events:
     - httpApi:
         method: GET
@@ -49,7 +30,8 @@ listMensagens:
 removeMensagem:
   handler: src/handlers/mensagens/removeMensagem.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.fotosEscritaIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.gravarFotos}
   events:
     - httpApi:
         method: DELETE

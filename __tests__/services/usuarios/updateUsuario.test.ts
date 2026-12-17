@@ -3,9 +3,8 @@ import { UsuarioRepository } from "../../../src/repositories/usuario.repository"
 import { ProfessorRepository } from "../../../src/repositories/professor.repository";
 import { TurmaRepository } from "../../../src/repositories/turma.repository";
 import { changeCognitoUserGroup } from "../../../src/libs/cognito";
-import { removerFotoDoBucket } from "../../../src/services/shared/fotoProfessor";
+import { deleteObject, getFotosBucket } from "../../../src/libs/s3";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/usuario.repository", () => ({
   UsuarioRepository: { findById: jest.fn(), updateOne: jest.fn() },
 }));
@@ -13,14 +12,12 @@ jest.mock("../../../src/repositories/professor.repository", () => ({
   ProfessorRepository: { findOne: jest.fn(), deleteOne: jest.fn() },
 }));
 jest.mock("../../../src/repositories/turma.repository", () => ({
-  TurmaRepository: { find: jest.fn(), model: { updateMany: jest.fn() } },
+  TurmaRepository: { find: jest.fn(), updateMany: jest.fn() },
 }));
 jest.mock("../../../src/libs/cognito", () => ({
   changeCognitoUserGroup: jest.fn(),
 }));
-jest.mock("../../../src/services/shared/fotoProfessor", () => ({
-  removerFotoDoBucket: jest.fn(),
-}));
+jest.mock("../../../src/libs/s3");
 
 const professora = {
   _id: "usuario-1",
@@ -31,7 +28,7 @@ const cadastro = { _id: "prof-1", usuarioId: "usuario-1", foto: "fotos/prof-1.jp
 
 describe("updateUsuarioService — troca de papel", () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    (getFotosBucket as jest.Mock).mockReturnValue("bucket");
     (UsuarioRepository.findById as jest.Mock).mockResolvedValue(professora);
     (ProfessorRepository.findOne as jest.Mock).mockResolvedValue(cadastro);
     (TurmaRepository.find as jest.Mock).mockResolvedValue([]);
@@ -49,15 +46,15 @@ describe("updateUsuarioService — troca de papel", () => {
       "professor",
       "coordenacao",
     );
-    expect(TurmaRepository.model.updateMany).toHaveBeenCalledWith(
+    expect(TurmaRepository.updateMany).toHaveBeenCalledWith(
       { professorIds: "prof-1" },
       { $pull: { professorIds: "prof-1" } },
     );
     expect(ProfessorRepository.deleteOne).toHaveBeenCalledWith({ _id: "prof-1" });
-    expect(removerFotoDoBucket).toHaveBeenCalledWith("fotos/prof-1.jpg");
+    expect(deleteObject).toHaveBeenCalledWith("fotos/prof-1.jpg");
     expect(UsuarioRepository.updateOne).toHaveBeenCalledWith(
       { _id: "usuario-1" },
-      { $set: { papel: "coordenacao" }, $unset: { professorId: "" } },
+      { $set: { papel: "coordenacao" } },
     );
   });
 

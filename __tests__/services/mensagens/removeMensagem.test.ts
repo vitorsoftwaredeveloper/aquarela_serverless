@@ -1,8 +1,7 @@
 import { removeMensagemService } from "../../../src/services/mensagens/removeMensagem";
 import { MensagemRepository } from "../../../src/repositories/mensagem.repository";
-import { deleteObject } from "../../../src/libs/s3";
+import { deleteObject, getFotosBucket } from "../../../src/libs/s3";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/mensagem.repository", () => ({
   MensagemRepository: { findById: jest.fn(), deleteOne: jest.fn() },
 }));
@@ -18,7 +17,7 @@ const mensagem = {
 
 describe("removeMensagemService", () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    (getFotosBucket as jest.Mock).mockReturnValue("bucket");
   });
 
   it("lança 404 quando a mensagem não existe", async () => {

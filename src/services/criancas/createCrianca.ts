@@ -1,41 +1,47 @@
 import { Types } from "mongoose";
-import { CriancaRepository } from "../../repositories/crianca.repository";
-import { TurmaRepository } from "../../repositories/turma.repository";
-import { gerarMensalidadesIniciaisService } from "../mensalidades/gerarMensalidadesIniciais";
-import {
-  assertResponsaveisElegiveis,
-  ensureResponsavelUsuario,
-} from "../shared/responsavelAcesso";
-import {
-  sincronizarCriancasVinculadas,
-  usuarioIdsVinculados,
-} from "../shared/vinculoResponsavel";
 import { hashForLookup } from "../../libs/crypto";
-import { diaMesDeData } from "../../utils/date";
+import { CriancaRepository } from "../../repositories/crianca.repository";
+import { MensalidadeRepository } from "../../repositories/mensalidade.repository";
 import {
-  IAcessoResponsavelCriado,
   ICreateCriancaPayload,
   ICreateCriancaResult,
   IResponsavel,
 } from "../../types/criancas";
 import { IUsuario } from "../../types/usuarios";
 import { isValidCpf } from "../../utils/cpf";
+import { diaMesDeData } from "../../utils/date";
 import {
   httpError,
+  isDuplicateKeyError,
   STATUS_CODE,
-  DUPLICATE_KEY_ERROR_CODE,
 } from "../../utils/errors";
+import { gerarMensalidadesIniciais } from "../mensalidades/gerarMensalidades";
+import { removerArquivo } from "../shared/arquivos";
+import { buscarCrianca } from "../shared/criancaAccess";
+import { usuarioIdsVinculados } from "../shared/destinatarios";
 import {
-  gravarFoto,
-  removerFotoDoBucket,
+  salvarFotoBase64,
   validarFotoBase64,
   withFotoUrl,
-} from "../shared/fotoCrianca";
+} from "../shared/fotoUpload";
+import {
+  assertCpfsResponsaveis,
+  assertResponsaveisElegiveis,
+  gravarComAcessos,
+} from "../shared/responsavelAcesso";
+import { buscarTurma } from "../shared/turmaAccess";
+import { sincronizarCriancasVinculadas } from "../shared/vinculoResponsavel";
 
-export const createCriancaService = async (
-  requester: IUsuario,
+const cpfEmUsoError = () =>
+  httpError(
+    STATUS_CODE.CONFLICT,
+    "CPF_IN_USE",
+    "Já existe uma criança cadastrada com este CPF.",
+  );
+
+const assertPodeCadastrar = async (
   payload: ICreateCriancaPayload,
-): Promise<ICreateCriancaResult> => {
+): Promise<void> => {
   if (!isValidCpf(payload.cpf)) {
     throw httpError(
       STATUS_CODE.BAD_REQUEST,
@@ -52,71 +58,37 @@ export const createCriancaService = async (
     );
   }
 
-  for (const responsavel of payload.responsaveis) {
-    if (!isValidCpf(responsavel.cpf)) {
-      throw httpError(
-        STATUS_CODE.BAD_REQUEST,
-        "INVALID_CPF",
-        `CPF do responsável "${responsavel.nome}" inválido.`,
-      );
-    }
-  }
+  assertCpfsResponsaveis(payload.responsaveis);
+  if (payload.turmaId) await buscarTurma(payload.turmaId);
 
-  if (payload.turmaId) {
-    const turma = await TurmaRepository.findById(payload.turmaId);
-    if (!turma) {
-      throw httpError(
-        STATUS_CODE.NOT_FOUND,
-        "NOT_FOUND",
-        "Turma não encontrada.",
-      );
-    }
-  }
+  const cpfHash = await hashForLookup(payload.cpf);
+  if (await CriancaRepository.findOne({ cpfHash })) throw cpfEmUsoError();
 
-  // Checa CPF duplicado ANTES de criar acessos — evita usuários órfãos no
-  // Cognito caso o insert da criança falhasse por CPF já usado.
-  const jaExiste = await CriancaRepository.findOne({
-    cpfHash: await hashForLookup(payload.cpf),
-  });
-  if (jaExiste) {
-    throw httpError(
-      STATUS_CODE.CONFLICT,
-      "CPF_IN_USE",
-      "Já existe uma criança cadastrada com este CPF.",
-    );
-  }
+  await assertResponsaveisElegiveis(payload.responsaveis, []);
+  if (payload.foto) validarFotoBase64(payload.foto);
+};
 
-  await assertResponsaveisElegiveis(payload.responsaveis);
+const gravarCadastro = async (
+  criancaId: Types.ObjectId,
+  requester: IUsuario,
+  payload: ICreateCriancaPayload,
+  responsaveis: IResponsavel[],
+): Promise<void> => {
+  const foto =
+    payload.foto &&
+    (await salvarFotoBase64("criancas", String(criancaId), payload.foto));
+  const dataNascimento = new Date(payload.dataNascimento);
 
-  const fotoBytes = payload.foto ? validarFotoBase64(payload.foto) : undefined;
-
-  const acessosResponsaveis: IAcessoResponsavelCriado[] = [];
-  const responsaveisComAcesso: IResponsavel[] = [];
-
-  for (const responsavel of payload.responsaveis) {
-    const { usuarioId, acessoCriado } =
-      await ensureResponsavelUsuario(responsavel);
-    if (acessoCriado) acessosResponsaveis.push(acessoCriado);
-    responsaveisComAcesso.push({ ...responsavel, usuarioId });
-  }
-
-  const criancaId = new Types.ObjectId();
-  const fotoKey =
-    fotoBytes && payload.foto
-      ? await gravarFoto(String(criancaId), fotoBytes, payload.foto.contentType)
-      : undefined;
-
-  let crianca;
   try {
-    const created = await CriancaRepository.insertOne({
+    const crianca = await CriancaRepository.insertOne({
       _id: criancaId,
       nome: payload.nome,
-      dataNascimento: new Date(payload.dataNascimento),
-      nascimentoDiaMes: diaMesDeData(new Date(payload.dataNascimento)),
+      dataNascimento,
+      nascimentoDiaMes: diaMesDeData(dataNascimento),
       cpf: payload.cpf,
-      foto: fotoKey,
+      foto,
       turmaId: payload.turmaId ?? null,
-      responsaveis: responsaveisComAcesso,
+      responsaveis,
       saude: payload.saude ?? {},
       financeiro: payload.financeiro,
       consentimentoLgpd: { aceito: true, aceitoEm: new Date() },
@@ -130,29 +102,37 @@ export const createCriancaService = async (
       auditoria: [],
     });
 
-    crianca = (await CriancaRepository.findById(created._id))!;
-
-    // Gera desde já a mensalidade do mês de cadastro até dezembro — o cron
-    // mensal (gerarMensalidadesDoMes) só roda dia 1 e não cobriria esse mês.
-    await gerarMensalidadesIniciaisService(crianca._id, crianca.financeiro);
-  } catch (error: any) {
-    await removerFotoDoBucket(fotoKey);
-
-    if (error.code === DUPLICATE_KEY_ERROR_CODE) {
-      throw httpError(
-        STATUS_CODE.CONFLICT,
-        "CPF_IN_USE",
-        "Já existe uma criança cadastrada com este CPF.",
-      );
-    }
-    throw error;
+    await gerarMensalidadesIniciais(crianca);
+  } catch (error) {
+    await MensalidadeRepository.deleteMany({ criancaId });
+    await CriancaRepository.deleteOne({ _id: criancaId });
+    await removerArquivo(foto);
+    throw isDuplicateKeyError(error) ? cpfEmUsoError() : error;
   }
+};
 
-  await sincronizarCriancasVinculadas(
-    String(crianca._id),
+export const createCriancaService = async (
+  requester: IUsuario,
+  payload: ICreateCriancaPayload,
+): Promise<ICreateCriancaResult> => {
+  await assertPodeCadastrar(payload);
+
+  const criancaId = new Types.ObjectId();
+  const { responsaveis, acessosCriados } = await gravarComAcessos(
+    payload.responsaveis,
     [],
-    usuarioIdsVinculados(responsaveisComAcesso),
+    (vinculados = []) =>
+      gravarCadastro(criancaId, requester, payload, vinculados),
   );
 
-  return { crianca: await withFotoUrl(crianca), acessosResponsaveis };
+  await sincronizarCriancasVinculadas(
+    String(criancaId),
+    [],
+    usuarioIdsVinculados(responsaveis),
+  );
+
+  return {
+    crianca: await withFotoUrl(await buscarCrianca(String(criancaId))),
+    acessosResponsaveis: acessosCriados,
+  };
 };

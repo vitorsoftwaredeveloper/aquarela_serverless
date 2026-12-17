@@ -1,51 +1,15 @@
 import { randomUUID } from "crypto";
+import { putObject } from "../../libs/s3";
+import { EXTENSAO_POR_TIPO } from "../../types/anexos";
 import {
-  createPresignedDownloadUrl,
-  deleteObject,
-  getFotosBucket,
-  putObject,
-} from "../../libs/s3";
-import { IFotoUpload, TipoImagemFoto } from "../../types/shared/foto";
+  IFotoUpload,
+  TAMANHO_MAXIMO_FOTO_BYTES,
+  TipoImagemFoto,
+} from "../../types/shared/foto";
 import { httpError, STATUS_CODE } from "../../utils/errors";
+import { urlDeLeitura } from "./arquivos";
 
-export const TIPOS_IMAGEM_PERMITIDOS: TipoImagemFoto[] = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-];
-
-const EXTENSAO_POR_TIPO: Record<TipoImagemFoto, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
-
-/**
- * Teto de 2MB DECODIFICADO. A imagem chega em base64 no corpo do request,
- * então passa pela Lambda — cujo payload síncrono é limitado a 6MB, e
- * base64 infla ~33%. 2MB deixa margem confortável para o resto do cadastro.
- * O front deve redimensionar antes de enviar (avatar 800px/jpeg 0.8 ≈ 150KB).
- */
-export const TAMANHO_MAXIMO_FOTO_BYTES = 2 * 1024 * 1024;
-
-/** Teto equivalente em caracteres base64 — gate barato no ajv, antes de decodificar. */
-export const TAMANHO_MAXIMO_FOTO_BASE64 =
-  Math.ceil(TAMANHO_MAXIMO_FOTO_BYTES / 3) * 4;
-
-/**
- * 1h de leitura: longo o bastante para o front reaproveitar a mesma URL
- * durante a sessão (a URL é a chave de cache do browser), curto o bastante
- * para limitar a exposição de uma URL vazada — o bucket é privado e não
- * existe URL permanente.
- */
-export const DOWNLOAD_URL_EXPIRA_EM_SEGUNDOS = 60 * 60;
-
-export const buildFotoKey = (
-  prefixo: string,
-  entidadeId: string,
-  contentType: TipoImagemFoto,
-): string =>
-  `${prefixo}/${entidadeId}/${randomUUID()}.${EXTENSAO_POR_TIPO[contentType]}`;
+export type PrefixoFoto = "criancas" | "professores";
 
 /**
  * Confere os bytes iniciais contra o `contentType` declarado. Sem isso, um
@@ -96,59 +60,26 @@ export const validarFotoBase64 = (foto: IFotoUpload): Buffer => {
   return bytes;
 };
 
-export const gravarFoto = async (
-  prefixo: string,
+export const salvarFotoBase64 = async (
+  prefixo: PrefixoFoto,
   entidadeId: string,
-  bytes: Buffer,
-  contentType: TipoImagemFoto,
+  foto: IFotoUpload,
 ): Promise<string> => {
-  const key = buildFotoKey(prefixo, entidadeId, contentType);
-  await putObject({ key, body: bytes, contentType });
+  const body = validarFotoBase64(foto);
+  const key = `${prefixo}/${entidadeId}/${randomUUID()}.${EXTENSAO_POR_TIPO[foto.contentType]}`;
+  await putObject({ key, body, contentType: foto.contentType });
 
   return key;
 };
 
-export const salvarFotoBase64 = async (
-  prefixo: string,
-  entidadeId: string,
-  foto: IFotoUpload,
-): Promise<string> =>
-  gravarFoto(prefixo, entidadeId, validarFotoBase64(foto), foto.contentType);
-
-/**
- * Acrescenta a URL pré-assinada de leitura. Assinar é HMAC local (sem
- * chamada ao S3), então mapear uma listagem inteira não gera request algum.
- * Sem bucket configurado (offline), devolve a entidade sem `fotoUrl`.
- */
 export const withFotoUrl = async <T extends { foto?: string }>(
   entidade: T,
 ): Promise<T & { fotoUrl?: string }> => {
-  if (!entidade?.foto || !getFotosBucket()) return entidade;
-
-  return {
-    ...entidade,
-    fotoUrl: await createPresignedDownloadUrl({
-      key: entidade.foto,
-      expiresIn: DOWNLOAD_URL_EXPIRA_EM_SEGUNDOS,
-    }),
-  };
+  const fotoUrl = await urlDeLeitura(entidade.foto);
+  return fotoUrl ? { ...entidade, fotoUrl } : entidade;
 };
 
-export const withFotoUrls = async <T extends { foto?: string }>(
+export const withFotoUrls = <T extends { foto?: string }>(
   entidades: T[],
 ): Promise<(T & { fotoUrl?: string })[]> =>
-  Promise.all(entidades.map((entidade) => withFotoUrl(entidade)));
-
-/**
- * Apaga a foto do bucket sem derrubar a operação principal: o dado que
- * importa é o vínculo no Mongo, e um objeto órfão no S3 custa centavos.
- */
-export const removerFotoDoBucket = async (key?: string): Promise<void> => {
-  if (!key || !getFotosBucket()) return;
-
-  try {
-    await deleteObject(key);
-  } catch (error) {
-    console.error("Falha ao remover foto do S3", { key, error });
-  }
-};
+  Promise.all(entidades.map(withFotoUrl));

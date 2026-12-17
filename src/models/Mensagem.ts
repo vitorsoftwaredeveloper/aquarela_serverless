@@ -1,14 +1,6 @@
 import { Schema } from "mongoose";
-
-const AnexoMensagemSchema = new Schema(
-  {
-    key: { type: String, required: true },
-    nome: { type: String, required: true },
-    contentType: { type: String, required: true },
-    tamanho: { type: Number, required: true },
-  },
-  { _id: false },
-);
+import { TAMANHO_MAXIMO_MENSAGEM } from "../types/mensagens";
+import { AnexoSchema } from "./Anexo";
 
 export const MensagemSchema = new Schema(
   {
@@ -25,8 +17,8 @@ export const MensagemSchema = new Schema(
       enum: ["professor", "responsavel"],
       required: true,
     },
-    corpo: { type: String, required: true, trim: true, maxlength: 2000 },
-    anexos: { type: [AnexoMensagemSchema], default: [] },
+    corpo: { type: String, required: true, trim: true, maxlength: TAMANHO_MAXIMO_MENSAGEM },
+    anexos: { type: [AnexoSchema], default: [] },
   },
   { timestamps: true },
 );

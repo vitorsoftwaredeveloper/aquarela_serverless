@@ -1,12 +1,11 @@
 import mongoose from "mongoose";
 import { db } from "../../src/libs/mongo";
-import { CriancaRepository } from "../../src/repositories/crianca.repository";
 import { diaMesDeData } from "../../src/utils/date";
 
 const run = async (): Promise<void> => {
   await db();
 
-  const collection = CriancaRepository.model.collection;
+  const collection = mongoose.connection.collection("criancas");
 
   const pendentes = await collection
     .find({ nascimentoDiaMes: { $exists: false } })

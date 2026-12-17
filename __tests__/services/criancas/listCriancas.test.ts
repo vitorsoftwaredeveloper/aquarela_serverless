@@ -4,9 +4,7 @@ import { TurmaRepository } from "../../../src/repositories/turma.repository";
 
 jest.mock("../../../src/repositories/crianca.repository");
 jest.mock("../../../src/repositories/turma.repository");
-jest.mock("../../../src/services/shared/fotoCrianca", () => ({
-  withFotoUrls: jest.fn(async (criancas: any) => criancas),
-}));
+jest.mock("../../../src/libs/s3");
 
 const admin = { _id: "admin-1", papel: "admin" } as any;
 

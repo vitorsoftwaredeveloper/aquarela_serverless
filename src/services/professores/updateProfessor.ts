@@ -1,70 +1,53 @@
+import { updateCognitoUserEmail } from "../../libs/cognito";
 import { ProfessorRepository } from "../../repositories/professor.repository";
 import { UsuarioRepository } from "../../repositories/usuario.repository";
-import { updateCognitoUserEmail } from "../../libs/cognito";
-import { assertEmailLivre } from "../usuarios/verificarEmail";
 import { IProfessor, IUpdateProfessorPayload } from "../../types/professores";
 import { IUsuario } from "../../types/usuarios";
-import { httpError, STATUS_CODE } from "../../utils/errors";
+import { removerArquivo } from "../shared/arquivos";
+import { salvarFotoBase64, withFotoUrl } from "../shared/fotoUpload";
 import { assertPodeEditarProfessor } from "../shared/professorAccess";
-import {
-  removerFotoDoBucket,
-  salvarFotoBase64,
-  withFotoUrl,
-} from "../shared/fotoProfessor";
+import { buscarProfessor } from "../shared/professorCadastro";
+import { assertEmailLivre, normalizarEmail } from "../usuarios/verificarEmail";
+
+const trocarEmail = async (
+  professor: IProfessor,
+  email: string,
+): Promise<void> => {
+  await assertEmailLivre(email);
+  await updateCognitoUserEmail(professor.email, email);
+  await UsuarioRepository.updateOne(
+    { _id: professor.usuarioId },
+    { $set: { email } },
+  );
+};
 
 export const updateProfessorService = async (
   requester: IUsuario,
   professorId: string,
   payload: IUpdateProfessorPayload,
 ): Promise<IProfessor> => {
-  const professor = (await ProfessorRepository.findById(
-    professorId,
-  )) as IProfessor | null;
-  if (!professor) {
-    throw httpError(
-      STATUS_CODE.NOT_FOUND,
-      "NOT_FOUND",
-      "Professor não encontrado.",
-    );
-  }
+  const professor = await buscarProfessor(professorId);
 
   assertPodeEditarProfessor(requester, professor, payload);
 
-  const novoEmail = payload.email?.toLowerCase();
-  const emailMudou = !!novoEmail && novoEmail !== professor.email;
-
-  if (emailMudou) {
-    await assertEmailLivre(novoEmail);
-
-    // Cognito usa o email como username: atualiza lá e em `usuarios` antes de
-    // gravar em `professores`, senão login e cadastro ficam divergentes.
-    await updateCognitoUserEmail(professor.email, novoEmail);
-    await UsuarioRepository.updateOne(
-      { _id: professor.usuarioId },
-      { $set: { email: novoEmail } },
-    );
-  }
+  const email = payload.email && normalizarEmail(payload.email);
+  if (email && email !== professor.email) await trocarEmail(professor, email);
 
   const { foto, ...camposDiretos } = payload;
-  const update: Record<string, unknown> = {
-    ...camposDiretos,
-    ...(novoEmail && { email: novoEmail }),
-  };
+  await ProfessorRepository.updateOne(
+    { _id: professorId },
+    {
+      $set: {
+        ...camposDiretos,
+        ...(email && { email }),
+        ...(foto && {
+          foto: await salvarFotoBase64("professores", professorId, foto),
+        }),
+      },
+    },
+  );
 
-  // Grava a imagem antes do update: se o S3 falhar, o cadastro fica intacto.
-  const fotoAnterior = professor.foto;
-  if (foto) {
-    update.foto = await salvarFotoBase64(professorId, foto);
-  }
+  if (foto) await removerArquivo(professor.foto);
 
-  await ProfessorRepository.updateOne({ _id: professorId }, { $set: update });
-
-  // Só depois da troca gravada, para não perder a foto antiga se o update falhar.
-  if (foto && fotoAnterior && fotoAnterior !== update.foto) {
-    await removerFotoDoBucket(fotoAnterior);
-  }
-
-  return withFotoUrl(
-    (await ProfessorRepository.findById(professorId)) as IProfessor,
-  ) as Promise<IProfessor>;
+  return withFotoUrl(await buscarProfessor(professorId));
 };

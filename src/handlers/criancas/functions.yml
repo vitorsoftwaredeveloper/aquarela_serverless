@@ -1,32 +1,10 @@
 createCrianca:
   handler: src/handlers/criancas/createCrianca.execute
-  environment:
-    USER_POOL_ID: ${self:custom.environment.USER_POOL_ID}
-  # Reusa createUsuarioService para garantir o acesso do responsável (Cognito):
-  # mesmas permissões de usuarios/functions.yml#createUsuario.
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - cognito-idp:AdminCreateUser
-        - cognito-idp:AdminAddUserToGroup
-        - cognito-idp:AdminGetUser
-        - cognito-idp:AdminDeleteUser
-      Resource:
-        - ${self:custom.environment.COGNITO_USER_POOL_ARN}
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-        - s3:PutObject
-        - s3:DeleteObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.criarContaComRollback}
+    - ${self:custom.iam.gravarFotos}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: POST
@@ -38,17 +16,8 @@ listCriancas:
   handler: src/handlers/criancas/listCriancas.execute
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.lerFotos}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: GET
@@ -60,17 +29,8 @@ getCriancaById:
   handler: src/handlers/criancas/getCriancaById.execute
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.lerFotos}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: GET
@@ -80,31 +40,11 @@ getCriancaById:
 
 updateCrianca:
   handler: src/handlers/criancas/updateCrianca.execute
-  environment:
-    USER_POOL_ID: ${self:custom.environment.USER_POOL_ID}
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - cognito-idp:AdminCreateUser
-        - cognito-idp:AdminAddUserToGroup
-        - cognito-idp:AdminGetUser
-        - cognito-idp:AdminDeleteUser
-      Resource:
-        - ${self:custom.environment.COGNITO_USER_POOL_ARN}
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-        - s3:PutObject
-        - s3:DeleteObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.criarContaComRollback}
+    - ${self:custom.iam.gravarFotos}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: PUT
@@ -114,28 +54,11 @@ updateCrianca:
 
 removeCrianca:
   handler: src/handlers/criancas/removeCrianca.execute
-  environment:
-    USER_POOL_ID: ${self:custom.environment.USER_POOL_ID}
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - cognito-idp:AdminDeleteUser
-      Resource:
-        - ${self:custom.environment.COGNITO_USER_POOL_ARN}
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-        - s3:PutObject
-        - s3:DeleteObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.removerConta}
+    - ${self:custom.iam.gravarFotos}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: DELETE
@@ -147,19 +70,8 @@ removeFotoCrianca:
   handler: src/handlers/criancas/removeFotoCrianca.execute
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-        - s3:PutObject
-        - s3:DeleteObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.gravarFotos}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: DELETE
@@ -169,9 +81,9 @@ removeFotoCrianca:
 
 moverCriancaTurma:
   handler: src/handlers/criancas/moverCriancaTurma.execute
-  # vincularCriancaTurma.ts busca a criança sem projeção — precisa decifrar.
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.encryptionKeyIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:
         method: PATCH
@@ -185,14 +97,8 @@ notificarAniversariantes:
     FIREBASE_SERVICE_ACCOUNT: ${self:custom.environment.FIREBASE_SERVICE_ACCOUNT}
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - ssm:GetParameter
-      Resource:
-        - ${self:custom.ssmParameterArn}/firebase_service_account
-        - ${self:custom.ssmParameterArn}/*/firebase_service_account
-        - ${self:custom.ssmParameterArn}/encryption_key
-        - ${self:custom.ssmParameterArn}/*/encryption_key
+    - ${self:custom.iam.lerCredencialFirebase}
+    - ${self:custom.iam.lerChaveCriptografia}
   events:
     - schedule:
         rate: cron(0 11 * * ? *)

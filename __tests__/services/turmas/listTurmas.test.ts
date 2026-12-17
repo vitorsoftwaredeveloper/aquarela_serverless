@@ -3,13 +3,13 @@ import { TurmaRepository } from "../../../src/repositories/turma.repository";
 import { ProfessorRepository } from "../../../src/repositories/professor.repository";
 import { CriancaRepository } from "../../../src/repositories/crianca.repository";
 import { AgendaRepository } from "../../../src/repositories/agenda.repository";
-import { resolveProfessorId } from "../../../src/utils/requester";
+import { resolveProfessorId } from "../../../src/services/shared/requester";
 
 jest.mock("../../../src/repositories/turma.repository");
 jest.mock("../../../src/repositories/professor.repository");
 jest.mock("../../../src/repositories/crianca.repository");
 jest.mock("../../../src/repositories/agenda.repository");
-jest.mock("../../../src/utils/requester");
+jest.mock("../../../src/services/shared/requester");
 
 const admin = { _id: "admin-1", papel: "admin" } as any;
 

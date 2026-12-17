@@ -2,7 +2,7 @@ import { AuthClaims, Role, ROLES } from "../types/auth";
 import { httpError, STATUS_CODE } from "../utils/errors";
 
 const isRole = (value: string): value is Role =>
-  (ROLES as string[]).includes(value);
+  (ROLES as readonly string[]).includes(value);
 
 /**
  * A JWT authorizer nativa do HTTP API entrega claims multivaloradas (como

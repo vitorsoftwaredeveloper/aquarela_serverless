@@ -1,26 +1,9 @@
 createProfessor:
   handler: src/handlers/professores/createProfessor.execute
-  environment:
-    USER_POOL_ID: ${self:custom.environment.USER_POOL_ID}
-  # Cria usuário dedicado (Cognito + `usuarios`) junto do professor — ver
-  # createProfessor.ts. AdminDeleteUser: rollback se a transação Mongo falhar.
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - cognito-idp:AdminCreateUser
-        - cognito-idp:AdminAddUserToGroup
-        - cognito-idp:AdminGetUser
-        - cognito-idp:AdminDeleteUser
-      Resource:
-        - ${self:custom.environment.COGNITO_USER_POOL_ARN}
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-        - s3:PutObject
-        - s3:DeleteObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
+    - ${self:custom.iam.criarContaComRollback}
+    - ${self:custom.iam.gravarFotos}
   events:
     - httpApi:
         method: POST
@@ -31,7 +14,8 @@ createProfessor:
 listProfessores:
   handler: src/handlers/professores/listProfessores.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.fotosLeituraIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.lerFotos}
   events:
     - httpApi:
         method: GET
@@ -42,7 +26,8 @@ listProfessores:
 getProfessorById:
   handler: src/handlers/professores/getProfessorById.execute
   iamRoleStatementsInherit: true
-  iamRoleStatements: ${self:custom.fotosLeituraIamStatements}
+  iamRoleStatements:
+    - ${self:custom.iam.lerFotos}
   events:
     - httpApi:
         method: GET
@@ -52,9 +37,6 @@ getProfessorById:
 
 updateProfessor:
   handler: src/handlers/professores/updateProfessor.execute
-  environment:
-    USER_POOL_ID: ${self:custom.environment.USER_POOL_ID}
-  # Sincroniza email com o usuário/Cognito vinculado quando o email muda.
   iamRoleStatementsInherit: true
   iamRoleStatements:
     - Effect: Allow
@@ -63,13 +45,7 @@ updateProfessor:
         - cognito-idp:AdminGetUser
       Resource:
         - ${self:custom.environment.COGNITO_USER_POOL_ARN}
-    - Effect: Allow
-      Action:
-        - s3:GetObject
-        - s3:PutObject
-        - s3:DeleteObject
-      Resource:
-        - ${self:custom.fotosObjectArn}
+    - ${self:custom.iam.gravarFotos}
   events:
     - httpApi:
         method: PUT
@@ -79,19 +55,25 @@ updateProfessor:
 
 removeProfessor:
   handler: src/handlers/professores/removeProfessor.execute
-  environment:
-    USER_POOL_ID: ${self:custom.environment.USER_POOL_ID}
-  # Remove em definitivo o usuário/Cognito vinculado junto do soft delete do professor.
   iamRoleStatementsInherit: true
   iamRoleStatements:
-    - Effect: Allow
-      Action:
-        - cognito-idp:AdminDeleteUser
-      Resource:
-        - ${self:custom.environment.COGNITO_USER_POOL_ARN}
+    - ${self:custom.iam.removerConta}
+    - ${self:custom.iam.apagarFotos}
   events:
     - httpApi:
         method: DELETE
         path: /v1/professores/{id}
+        authorizer:
+          name: cognitoAuthorizer
+
+removeFotoProfessor:
+  handler: src/handlers/professores/removeFotoProfessor.execute
+  iamRoleStatementsInherit: true
+  iamRoleStatements:
+    - ${self:custom.iam.apagarFotos}
+  events:
+    - httpApi:
+        method: DELETE
+        path: /v1/professores/{id}/foto
         authorizer:
           name: cognitoAuthorizer

@@ -15,10 +15,7 @@ export const enviarPorFcm = async (
   const messaging = await getMessagingClient();
   const resposta = await messaging.sendEachForMulticast({
     tokens,
-    webpush: {
-      headers: { Urgency: "high" },
-      ...(payload.link ? { fcmOptions: { link: payload.link } } : {}),
-    },
+    webpush: { headers: { Urgency: "high" } },
     data: {
       ...(payload.dados ?? {}),
       title: payload.titulo,

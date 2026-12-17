@@ -1,8 +1,7 @@
-import { gerarMensalidadesAnoService } from "../../../src/services/mensalidades/gerarMensalidadesAno";
+import { gerarMensalidadesAnoService } from "../../../src/services/mensalidades/gerarMensalidades";
 import { CriancaRepository } from "../../../src/repositories/crianca.repository";
 import { criarMensalidadeSeNaoExiste } from "../../../src/services/mensalidades/criarMensalidadeSeNaoExiste";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/crianca.repository", () => ({
   CriancaRepository: { find: jest.fn() },
 }));

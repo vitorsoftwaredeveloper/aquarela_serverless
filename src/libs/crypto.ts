@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "crypto";
-import { getSsmParameter } from "./ssm";
+import { readSecret } from "./secret";
 
 const ALGORITHM = "aes-256-gcm";
 const ENCRYPTED_PREFIX = "ENC:";
@@ -15,13 +15,7 @@ let cachedKey: Buffer | null = null;
 const resolveKey = async (): Promise<Buffer> => {
   if (cachedKey) return cachedKey;
 
-  const raw = process.env.ENCRYPTION_KEY as string;
-  if (!raw) {
-    throw new Error("ENCRYPTION_KEY não configurado.");
-  }
-
-  const hex = raw.startsWith("/") ? await getSsmParameter(raw) : raw;
-  const key = Buffer.from(hex, "hex");
+  const key = Buffer.from(await readSecret("ENCRYPTION_KEY"), "hex");
   if (key.length !== 32) {
     throw new Error(
       "ENCRYPTION_KEY deve ser uma string hex de 64 caracteres (32 bytes).",
@@ -69,9 +63,6 @@ export const decrypt = async (ciphertext: string): Promise<string> => {
     decipher.final("utf8")
   );
 };
-
-export const isEncrypted = (value: string): boolean =>
-  value.startsWith(ENCRYPTED_PREFIX);
 
 /**
  * Hash determinístico (HMAC-SHA256, mesma chave) usado como índice único de

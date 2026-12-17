@@ -18,10 +18,4 @@ export interface ICreateDespesaPayload {
   anexoUrl?: string;
 }
 
-export interface IUpdateDespesaPayload {
-  descricao?: string;
-  categoria?: string;
-  valor?: number;
-  data?: string;
-  anexoUrl?: string;
-}
+export type IUpdateDespesaPayload = Partial<ICreateDespesaPayload>;

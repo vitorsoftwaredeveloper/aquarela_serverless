@@ -4,11 +4,10 @@ import { CriancaRepository } from "../../../src/repositories/crianca.repository"
 import { DispositivoRepository } from "../../../src/repositories/dispositivo.repository";
 import { enviarNotificacao } from "../../../src/services/notificacoes/enviarNotificacao";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/mensalidade.repository", () => ({
   MensalidadeRepository: {
     find: jest.fn(),
-    model: { bulkWrite: jest.fn() },
+    bulkWrite: jest.fn(),
   },
 }));
 jest.mock("../../../src/repositories/crianca.repository", () => ({
@@ -68,7 +67,7 @@ describe("dispararCobrancasService", () => {
     });
     expect(CriancaRepository.find).not.toHaveBeenCalled();
     expect(enviarNotificacao).not.toHaveBeenCalled();
-    expect(MensalidadeRepository.model.bulkWrite).not.toHaveBeenCalled();
+    expect(MensalidadeRepository.bulkWrite).not.toHaveBeenCalled();
   });
 
   it("agrupa por responsável — 1 chamada de enviarNotificacao por pessoa, não por mensalidade", async () => {
@@ -133,7 +132,7 @@ describe("dispararCobrancasService", () => {
       mensalidadesAtualizadas: 0,
     });
     expect(enviarNotificacao).not.toHaveBeenCalled();
-    expect(MensalidadeRepository.model.bulkWrite).not.toHaveBeenCalled();
+    expect(MensalidadeRepository.bulkWrite).not.toHaveBeenCalled();
   });
 
   it("gatilho manual grava cobrancas[] do mesmo jeito que o cron", async () => {
@@ -150,7 +149,7 @@ describe("dispararCobrancasService", () => {
     const resultado = await dispararCobrancasService("manual", false);
 
     expect(resultado.mensalidadesAtualizadas).toBe(1);
-    const [operacoes] = (MensalidadeRepository.model.bulkWrite as jest.Mock).mock
+    const [operacoes] = (MensalidadeRepository.bulkWrite as jest.Mock).mock
       .calls[0];
     expect(operacoes).toEqual([
       {

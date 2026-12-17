@@ -1,5 +1,8 @@
 import { JSONSchemaType } from "ajv";
-import { IUpdateConfigPrecosPayload } from "../../types/configPrecos";
+import {
+  IUpdateConfigPrecosPayload,
+  TIPOS_PLANO,
+} from "../../types/configPrecos";
 
 const descontoSchema = {
   type: "object",
@@ -29,7 +32,7 @@ export const updateConfigPrecosSchema: JSONSchemaType<IUpdateConfigPrecosPayload
         type: "object",
         properties: {
           nome: { type: "string", minLength: 2 },
-          tipo: { type: "string", enum: ["integral", "meioPeriodo"] },
+          tipo: { type: "string", enum: TIPOS_PLANO },
           valorMensal: { type: "number", minimum: 0 },
           valorDiario: { type: "number", minimum: 0, nullable: true },
           descontos: { type: "array", items: descontoSchema, nullable: true },

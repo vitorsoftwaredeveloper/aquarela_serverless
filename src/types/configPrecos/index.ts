@@ -3,7 +3,8 @@ export interface IDesconto {
   percentual: number;
 }
 
-export type TipoPlano = "integral" | "meioPeriodo";
+export const TIPOS_PLANO = ["integral", "meioPeriodo"] as const;
+export type TipoPlano = (typeof TIPOS_PLANO)[number];
 
 export interface IPlano {
   nome: string;

@@ -1,13 +1,13 @@
 import { APIGatewayProxyResult } from "aws-lambda";
 import { withErrorHandling } from "../../middlewares/errorHandler";
 import { requireRole } from "../../middlewares/roleGuard";
-import { desvincularCriancaService } from "../../services/turmas/desvincularCrianca";
+import { desvincularCriancaTurma } from "../../services/shared/vincularCriancaTurma";
 import { sendSuccessResponse } from "../../utils/http";
 import { STATUS_CODE } from "../../utils/errors";
 
 export const execute = withErrorHandling(
-  requireRole("admin", "coordenacao", "coordenacao")(async (event): Promise<APIGatewayProxyResult> => {
-    await desvincularCriancaService(
+  requireRole("admin", "coordenacao")(async (event): Promise<APIGatewayProxyResult> => {
+    await desvincularCriancaTurma(
       event.pathParameters.id,
       event.pathParameters.criancaId,
     );

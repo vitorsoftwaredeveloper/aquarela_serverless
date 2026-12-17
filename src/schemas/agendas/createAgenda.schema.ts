@@ -1,11 +1,21 @@
 import { JSONSchemaType } from "ajv";
-import { ICreateAgendaPayload } from "../../types/agendas";
+import { MAX_ANEXOS } from "../../types/anexos";
+import {
+  ACEITACOES,
+  HUMORES,
+  ICreateAgendaPayload,
+  REFEICOES,
+  STATUS_PRESENCA,
+  STATUS_TAREFA_CASA,
+  TIPOS_INTERCORRENCIA,
+} from "../../types/agendas";
+import { anexoSchema } from "../shared/anexo.schema";
 
 const alimentacaoItemSchema = {
   type: "object",
   properties: {
-    refeicao: { type: "string", enum: ["cafe", "almoco", "lanche", "janta"] },
-    aceitacao: { type: "string", enum: ["tudo", "parte", "recusou"] },
+    refeicao: { type: "string", enum: REFEICOES },
+    aceitacao: { type: "string", enum: ACEITACOES },
     obs: { type: "string", nullable: true },
   },
   required: ["refeicao", "aceitacao"],
@@ -37,7 +47,7 @@ const medicacaoAdministradaSchema = {
 const intercorrenciaSchema = {
   type: "object",
   properties: {
-    tipo: { type: "string", enum: ["febre", "queda", "doenca", "outro"] },
+    tipo: { type: "string", enum: TIPOS_INTERCORRENCIA },
     descricao: { type: "string", minLength: 1 },
     hora: { type: "string", minLength: 1 },
     notificado: { type: "boolean", nullable: true },
@@ -49,7 +59,7 @@ const intercorrenciaSchema = {
 const tarefaCasaSchema = {
   type: "object",
   properties: {
-    status: { type: "string", enum: ["feito", "nao_feito", "incompleto"] },
+    status: { type: "string", enum: STATUS_TAREFA_CASA },
     observacao: { type: "string", nullable: true },
   },
   required: ["status"],
@@ -59,7 +69,7 @@ const tarefaCasaSchema = {
 const presencaSchema = {
   type: "object",
   properties: {
-    status: { type: "string", enum: ["presente", "falta", "atrasado"] },
+    status: { type: "string", enum: STATUS_PRESENCA },
     horaChegada: { type: "string", nullable: true },
     justificativa: { type: "string", nullable: true },
   },
@@ -67,18 +77,6 @@ const presencaSchema = {
   additionalProperties: false,
   if: { properties: { status: { const: "atrasado" } }, required: ["status"] },
   then: { required: ["horaChegada"] },
-} as const;
-
-const anexoSchema = {
-  type: "object",
-  properties: {
-    key: { type: "string", minLength: 1 },
-    nome: { type: "string", minLength: 1 },
-    contentType: { type: "string", minLength: 1 },
-    tamanho: { type: "number", exclusiveMinimum: 0 },
-  },
-  required: ["key", "nome", "contentType", "tamanho"],
-  additionalProperties: false,
 } as const;
 
 export const createAgendaSchema: JSONSchemaType<ICreateAgendaPayload> = {
@@ -99,7 +97,7 @@ export const createAgendaSchema: JSONSchemaType<ICreateAgendaPayload> = {
     },
     humor: {
       type: "string",
-      enum: ["feliz", "tranquilo", "neutro", "choroso"],
+      enum: HUMORES,
       nullable: true,
     },
     higiene: {
@@ -128,7 +126,7 @@ export const createAgendaSchema: JSONSchemaType<ICreateAgendaPayload> = {
     anexos: {
       type: "array",
       items: anexoSchema,
-      maxItems: 5,
+      maxItems: MAX_ANEXOS,
       nullable: true,
     },
   },

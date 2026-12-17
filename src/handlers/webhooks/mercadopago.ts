@@ -2,7 +2,7 @@ import { APIGatewayProxyResult } from "aws-lambda";
 import { withErrorHandling } from "../../middlewares/errorHandler";
 import { verifyMercadoPagoSignature } from "../../utils/mercadopagoSignature";
 import { resolveMercadoPagoWebhookSecret } from "../../libs/mercadopago";
-import { processarWebhookMercadoPago } from "../../services/webhooks/processarWebhookMercadoPago";
+import { sincronizarComProvedor } from "../../services/pagamentos/sincronizarComProvedor";
 import { sendSuccessResponse } from "../../utils/http";
 import { httpError, STATUS_CODE } from "../../utils/errors";
 
@@ -60,7 +60,7 @@ export const execute = withErrorHandling(
       return sendSuccessResponse(undefined);
     }
 
-    await processarWebhookMercadoPago(String(dataId));
+    await sincronizarComProvedor(String(dataId));
 
     return sendSuccessResponse(undefined);
   },

@@ -12,7 +12,7 @@ export const listUsuariosService = async (
   const query: Record<string, unknown> = {};
   if (filters.papel) query.papel = filters.papel;
 
-  return (await UsuarioRepository.find(query, null, {
+  return UsuarioRepository.find(query, null, {
     sort: { nome: 1 },
-  })) as IUsuario[];
+  });
 };

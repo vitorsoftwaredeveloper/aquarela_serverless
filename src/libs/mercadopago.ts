@@ -1,34 +1,15 @@
 import { MercadoPagoConfig, Payment } from "mercadopago";
 import { randomUUID } from "crypto";
-import { getSsmParameter } from "./ssm";
-
-/**
- * Local/dev usa o valor direto (token/segredo de sandbox); staging/prod
- * recebem o NOME do parâmetro no SSM (mesma estratégia de `libs/mongo.ts`
- * para `DB`) e o valor é buscado em runtime — assim a credencial não fica
- * em texto plano nas env vars da Lambda. `getSsmParameter` já cacheia por
- * nome de parâmetro.
- */
-const resolveSecret = async (envVarName: string): Promise<string> => {
-  const value = process.env[envVarName] as string;
-  if (!value) {
-    throw new Error(`${envVarName} não configurado.`);
-  }
-
-  return value.startsWith("/") ? getSsmParameter(value) : value;
-};
-
-const resolveAccessToken = (): Promise<string> =>
-  resolveSecret("MERCADOPAGO_ACCESS_TOKEN");
+import { readSecret } from "./secret";
 
 export const resolveMercadoPagoWebhookSecret = (): Promise<string> =>
-  resolveSecret("MERCADOPAGO_WEBHOOK_SECRET");
+  readSecret("MERCADOPAGO_WEBHOOK_SECRET");
 
 let config: MercadoPagoConfig | null = null;
 
 const getConfig = async (): Promise<MercadoPagoConfig> => {
   if (!config) {
-    const accessToken = await resolveAccessToken();
+    const accessToken = await readSecret("MERCADOPAGO_ACCESS_TOKEN");
     config = new MercadoPagoConfig({ accessToken });
   }
   return config;
@@ -72,7 +53,6 @@ export const criarCobrancaPix = async (params: {
 
 export interface IPagamentoMercadoPago {
   status?: string;
-  externalReference?: string;
 }
 
 /**
@@ -88,8 +68,5 @@ export const buscarPagamento = async (
 
   const result = await payment.get({ id: providerPaymentId });
 
-  return {
-    status: result.status,
-    externalReference: result.external_reference,
-  };
+  return { status: result.status };
 };

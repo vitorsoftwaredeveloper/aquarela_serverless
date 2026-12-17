@@ -1,13 +1,11 @@
-import { db } from "../../libs/mongo";
 import { AgendaRepository } from "../../repositories/agenda.repository";
 import { MensagemRepository } from "../../repositories/mensagem.repository";
 import { PagamentoRepository } from "../../repositories/pagamento.repository";
-import { removerAnexosDoBucket } from "../mensagens/anexosCleanup";
+import { RelatorioAnualRepository } from "../../repositories/relatorioAnual.repository";
+import { hojeMeiaNoiteBrasil, inicioMesBrasil } from "../../utils/date";
+import { anosComPagamento } from "../financeiro/anoFinanceiro";
+import { removerArquivos } from "../shared/arquivos";
 import { gerarRelatorioAnualService } from "../relatorios/gerarRelatorioAnual";
-import { IAgendaDiaria } from "../../types/agendas";
-import { IMensagem } from "../../types/mensagens";
-
-const TIMEZONE_BRASIL = "America/Sao_Paulo";
 
 export interface IResultadoLimpezaAnual {
   anosConsolidados: number[];
@@ -16,15 +14,21 @@ export interface IResultadoLimpezaAnual {
   pagamentosRemovidos: number;
 }
 
-const anosComPagamentoAte = async (limite: Date): Promise<number[]> => {
-  const anos = await PagamentoRepository.model.aggregate<{ _id: number }>([
-    { $match: { status: "pago", pagoEm: { $ne: null, $lt: limite } } },
-    {
-      $group: { _id: { $year: { date: "$pagoEm", timezone: TIMEZONE_BRASIL } } },
-    },
-  ]);
+const consolidarAnosEmAberto = async (viradaDoAno: Date): Promise<number[]> => {
+  const anos = await anosComPagamento(viradaDoAno);
+  const fechados = await RelatorioAnualRepository.find(
+    { ano: { $in: anos } },
+    { ano: 1 },
+  );
+  const emAberto = anos.filter(
+    (ano) => !fechados.some((relatorio) => relatorio.ano === ano),
+  );
 
-  return anos.map((item) => item._id).sort((a, b) => a - b);
+  for (const ano of emAberto) {
+    await gerarRelatorioAnualService(ano);
+  }
+
+  return emAberto;
 };
 
 /**
@@ -35,50 +39,43 @@ const anosComPagamentoAte = async (limite: Date): Promise<number[]> => {
  */
 export const limparDadosAnoAnteriorService =
   async (): Promise<IResultadoLimpezaAnual> => {
-    await db();
+    const anoAtual = hojeMeiaNoiteBrasil().getUTCFullYear();
+    const primeiroDiaDoAno = new Date(Date.UTC(anoAtual, 0, 1));
+    const viradaDoAno = inicioMesBrasil(anoAtual, 1);
 
-    const anoAtual = new Date().getUTCFullYear();
-    const limite = new Date(Date.UTC(anoAtual, 0, 1));
-
-    const anosConsolidados = await anosComPagamentoAte(limite);
-    for (const ano of anosConsolidados) {
-      await gerarRelatorioAnualService(ano);
-    }
+    const anosConsolidados = await consolidarAnosEmAberto(viradaDoAno);
 
     const [agendas, mensagens] = await Promise.all([
-      AgendaRepository.find({ data: { $lt: limite } }, { anexos: 1 }) as Promise<
-        Pick<IAgendaDiaria, "anexos">[]
-      >,
+      AgendaRepository.find({ data: { $lt: primeiroDiaDoAno } }, { anexos: 1 }),
       MensagemRepository.find(
-        { createdAt: { $lt: limite } },
+        { createdAt: { $lt: viradaDoAno } },
         { anexos: 1 },
-      ) as Promise<Pick<IMensagem, "anexos">[]>,
+      ),
     ]);
 
-    await Promise.all([
-      ...agendas.map((agenda) => removerAnexosDoBucket(agenda.anexos)),
-      ...mensagens.map((mensagem) => removerAnexosDoBucket(mensagem.anexos)),
-    ]);
+    await removerArquivos(
+      [...agendas, ...mensagens].flatMap((registro) => registro.anexos ?? []),
+    );
 
     const [agendasResultado, mensagensResultado, pagamentosResultado] =
       await Promise.all([
-        AgendaRepository.model.deleteMany({ data: { $lt: limite } }),
-        MensagemRepository.model.deleteMany({ createdAt: { $lt: limite } }),
+        AgendaRepository.deleteMany({ data: { $lt: primeiroDiaDoAno } }),
+        MensagemRepository.deleteMany({ createdAt: { $lt: viradaDoAno } }),
         // Mesmo critério da consolidação (`pagoEm`, não `createdAt`): senão o
         // PIX gerado em dezembro e pago em janeiro cairia aqui sem estar em
         // nenhum fechamento — some do caixa do ano novo. Pagamento sem baixa
         // não é problema deste cron, o `removerPagamentosNaoPagos` diário já
         // apaga tudo que não é `pago`.
-        PagamentoRepository.model.deleteMany({
+        PagamentoRepository.deleteMany({
           status: "pago",
-          pagoEm: { $lt: limite },
+          pagoEm: { $lt: viradaDoAno },
         }),
       ]);
 
     return {
       anosConsolidados,
-      agendasRemovidas: agendasResultado.deletedCount ?? 0,
-      mensagensRemovidas: mensagensResultado.deletedCount ?? 0,
-      pagamentosRemovidos: pagamentosResultado.deletedCount ?? 0,
+      agendasRemovidas: agendasResultado.deletedCount,
+      mensagensRemovidas: mensagensResultado.deletedCount,
+      pagamentosRemovidos: pagamentosResultado.deletedCount,
     };
   };

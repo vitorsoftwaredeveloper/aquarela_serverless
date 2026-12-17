@@ -6,10 +6,10 @@ const FORGOT_PASSWORD_TRIGGER = "CustomMessage_ForgotPassword";
 export const NAME_LOOKUP_TIMEOUT_MS = 2500;
 
 const lookupNome = async (sub: string): Promise<string | null> => {
-  const usuario = (await UsuarioRepository.findOne(
+  const usuario = await UsuarioRepository.findOne(
     { cognitoSub: sub },
     { nome: 1 },
-  )) as { nome?: string } | null;
+  );
   return usuario?.nome ?? null;
 };
 

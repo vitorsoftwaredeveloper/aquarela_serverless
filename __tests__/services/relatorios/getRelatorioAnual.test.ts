@@ -3,12 +3,11 @@ import { RelatorioAnualRepository } from "../../../src/repositories/relatorioAnu
 import { PagamentoRepository } from "../../../src/repositories/pagamento.repository";
 import { calcularRelatorioAnual } from "../../../src/services/relatorios/gerarRelatorioAnual";
 
-jest.mock("../../../src/libs/mongo", () => ({ db: jest.fn() }));
 jest.mock("../../../src/repositories/relatorioAnual.repository", () => ({
   RelatorioAnualRepository: { find: jest.fn(), findOne: jest.fn() },
 }));
 jest.mock("../../../src/repositories/pagamento.repository", () => ({
-  PagamentoRepository: { model: { aggregate: jest.fn() } },
+  PagamentoRepository: { aggregate: jest.fn() },
 }));
 jest.mock("../../../src/services/relatorios/gerarRelatorioAnual", () => ({
   calcularRelatorioAnual: jest.fn(),
@@ -35,7 +34,7 @@ describe("getRelatorioAnualService", () => {
     jest.clearAllMocks();
     (RelatorioAnualRepository.find as jest.Mock).mockResolvedValue([]);
     (RelatorioAnualRepository.findOne as jest.Mock).mockResolvedValue(null);
-    (PagamentoRepository.model.aggregate as jest.Mock).mockResolvedValue([]);
+    (PagamentoRepository.aggregate as jest.Mock).mockResolvedValue([]);
     (calcularRelatorioAnual as jest.Mock).mockResolvedValue({
       ano: 2026,
       consolidadoEm: new Date(),
@@ -79,7 +78,7 @@ describe("getRelatorioAnualService", () => {
       { ano: 2024 },
       { ano: 2023 },
     ]);
-    (PagamentoRepository.model.aggregate as jest.Mock).mockResolvedValue([
+    (PagamentoRepository.aggregate as jest.Mock).mockResolvedValue([
       { _id: 2025 },
       { _id: 2024 },
     ]);

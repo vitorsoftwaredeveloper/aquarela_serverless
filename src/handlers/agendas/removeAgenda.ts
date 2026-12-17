@@ -2,7 +2,7 @@ import { APIGatewayProxyResult } from "aws-lambda";
 import { withErrorHandling } from "../../middlewares/errorHandler";
 import { requireRole } from "../../middlewares/roleGuard";
 import { removeAgendaService } from "../../services/agendas/removeAgenda";
-import { resolveRequester } from "../../utils/requester";
+import { resolveRequester } from "../../services/shared/requester";
 import { sendSuccessResponse } from "../../utils/http";
 import { STATUS_CODE } from "../../utils/errors";
 

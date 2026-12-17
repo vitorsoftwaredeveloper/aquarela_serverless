@@ -1,7 +1,6 @@
 export interface INotificacaoPayload {
   titulo: string;
   corpo: string;
-  link?: string;
   dados?: Record<string, string>;
 }
 

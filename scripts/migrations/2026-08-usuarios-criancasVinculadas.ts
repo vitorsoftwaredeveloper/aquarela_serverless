@@ -1,7 +1,5 @@
 import mongoose from "mongoose";
 import { db } from "../../src/libs/mongo";
-import { UsuarioRepository } from "../../src/repositories/usuario.repository";
-import { CriancaRepository } from "../../src/repositories/crianca.repository";
 
 const aplicar = process.argv.includes("--apply");
 
@@ -12,7 +10,7 @@ const run = async (): Promise<void> => {
     console.log("MODO SIMULAÇÃO — nada será gravado (use --apply para gravar)");
   }
 
-  const usuarios = await UsuarioRepository.model.collection
+  const usuarios = await mongoose.connection.collection("usuarios")
     .find({ papel: "responsavel" })
     .toArray();
 
@@ -21,7 +19,7 @@ const run = async (): Promise<void> => {
   let corrigidos = 0;
 
   for (const usuario of usuarios) {
-    const criancas = await CriancaRepository.model.collection
+    const criancas = await mongoose.connection.collection("criancas")
       .find(
         {
           "responsaveis.usuarioId": {
@@ -45,7 +43,7 @@ const run = async (): Promise<void> => {
     if (orfas.length === 0 && faltantes.length === 0) continue;
 
     if (aplicar) {
-      await UsuarioRepository.model.collection.updateOne(
+      await mongoose.connection.collection("usuarios").updateOne(
         { _id: usuario._id },
         { $set: { criancasVinculadas: corretas } },
       );

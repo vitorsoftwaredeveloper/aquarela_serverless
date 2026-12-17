@@ -1,9 +1,5 @@
-import { gerarMensalidadesDoMesService } from "../../services/mensalidades/gerarMensalidadesDoMes";
+import { gerarMensalidadesDoMesService } from "../../services/mensalidades/gerarMensalidades";
 
-/**
- * Acionado por schedule (todo dia 1, ver serverless.yml) — gera a
- * mensalidade da competência corrente para as crianças ativas.
- */
 export const execute = async (): Promise<void> => {
   const now = new Date();
   const ano = now.getUTCFullYear();
