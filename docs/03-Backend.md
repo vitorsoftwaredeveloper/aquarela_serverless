@@ -110,7 +110,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 | GET | `/usuarios/{id}` | admin | Detalhe do usuário |
 | PUT | `/usuarios/{id}` | admin | Atualizar dados/papel. **Sair de `professor`** apaga o cadastro em `professores` (e foto) e tira a pessoa de `turmas.professorIds` — `409 PROFESSOR_COM_TURMA_VINCULADA` se for a única professora de alguma turma, checado antes de mexer no Cognito. **Entrar em `professor`** sem cadastro em `professores` é `422 PROFESSOR_SEM_CADASTRO` (cadastro de professor só pela rota `/professores`) |
 | PUT | `/usuarios/{id}/senha` | admin | Redefinir a senha de qualquer usuário |
-| DELETE | `/usuarios/{id}` | admin | Remover usuário **em definitivo** (hard delete: apaga do banco + `AdminDeleteUser` no Cognito) |
+| DELETE | `/usuarios/{id}` | admin | Remover usuário **em definitivo** (hard delete: apaga do banco + `AdminDeleteUser` no Cognito). A própria conta não: `409 PROPRIA_CONTA` |
 | POST | `/usuarios/verificar-email` | admin | Disponibilidade de um e-mail antes do cadastro (`LIVRE`/`RESPONSAVEL_EXISTENTE`/`EM_USO`) |
 | GET | `/me` | todos | Dados do usuário logado + papel |
 
@@ -532,7 +532,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 > - ⚠️ **Toda Lambda que vincula anexo precisa de `s3:GetObject` no
 >   `functions.yml`** — `HeadObject` é autorizado por essa action, não existe
 >   `s3:HeadObject`. Sem ela o S3 responde **403 sem corpo**, o SDK levanta um
->   erro `message: "UnknownError"` e a rota vira `500 INTERNAL_SERVER_ERROR` em
+>   erro `message: "UnknownError"` (visível no log) e a rota vira `500 INTERNAL_SERVER_ERROR` em
 >   vez de `422 ANEXO_INVALIDO`. Foi exatamente o que quebrou
 >   `POST /agenda` com anexo em 03/08/2026: `createAgenda`/`updateAgenda`
 >   tinham só o statement de `encryption_key`. `UnknownError` num 500 é a
@@ -896,7 +896,7 @@ Cron `notificarAniversariantes` (`src/handlers/criancas/notificarAniversariantes
 
 ---
 
-**Erros:** padrão `{ error: { code, message, details? } }` com HTTP status adequado (400 validação, 401/403 auth, 404, 409 conflito, 422 regra de negócio, 500).
+**Erros:** padrão `{ error: { code, message, details? } }` com HTTP status adequado (400 validação, 401/403 auth, 404, 409 conflito, 422 regra de negócio, 500). O `500` traz sempre a mesma mensagem genérica; a causa fica só no log (`handler error`). ID que não é `ObjectId` responde `400 ID_INVALIDO`.
 
 ---
 

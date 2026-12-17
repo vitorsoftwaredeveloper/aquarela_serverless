@@ -55,6 +55,29 @@ export const emailEmUsoError = (): HttpError =>
 export const isDuplicateKeyError = (error: unknown): boolean =>
   (error as { code?: unknown } | null)?.code === DUPLICATE_KEY_ERROR_CODE;
 
+const isIdMalformado = (error: unknown): boolean => {
+  const { name, kind } = (error ?? {}) as { name?: unknown; kind?: unknown };
+  return name === "CastError" && kind === "ObjectId";
+};
+
+export const paraHttpError = (error: unknown): HttpError => {
+  if (error instanceof HttpError) return error;
+
+  if (isIdMalformado(error)) {
+    return httpError(
+      STATUS_CODE.BAD_REQUEST,
+      "ID_INVALIDO",
+      "Identificador inválido.",
+    );
+  }
+
+  return httpError(
+    STATUS_CODE.INTERNAL_SERVER_ERROR,
+    "INTERNAL_SERVER_ERROR",
+    "Algo deu errado do nosso lado. Tente de novo em instantes.",
+  );
+};
+
 export const exigirEncontrado = <T>(
   registro: T | null | undefined,
   mensagem: string,
