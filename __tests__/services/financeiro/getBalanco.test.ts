@@ -16,15 +16,18 @@ jest.mock("../../../src/repositories/relatorioAnual.repository", () => ({
 const mesGmt3 = (date: Date): number =>
   new Date(date.getTime() - 3 * 60 * 60 * 1000).getUTCMonth() + 1;
 
+const mesUtc = (date: Date): number => date.getUTCMonth() + 1;
+
 const simulateAggregate =
   (docs: Array<{ data: Date; valor: number }>) =>
   async (pipeline: any[]): Promise<Array<{ _id: number; total: number }>> => {
     const match = pipeline[0].$match;
     const { $gte, $lt } = match.pagoEm ?? match.data;
+    const mesDoDoc = pipeline[1].$group._id.$month.timezone ? mesGmt3 : mesUtc;
     const totals = new Map<number, number>();
     for (const doc of docs) {
       if (doc.data < $gte || doc.data >= $lt) continue;
-      const mes = mesGmt3(doc.data);
+      const mes = mesDoDoc(doc.data);
       totals.set(mes, (totals.get(mes) ?? 0) + doc.valor);
     }
     return Array.from(totals, ([_id, total]) => ({ _id, total }));
@@ -58,25 +61,38 @@ describe("getBalancoService", () => {
     expect(agosto[0].entradas).toBe(0);
   });
 
-  it("soma despesa lançada 31/07 22h GMT-3 em julho, não em agosto (bug de fuso UTC)", async () => {
-    const despesaTardia = {
-      data: new Date("2026-08-01T01:00:00.000Z"), // 31/07/2026 22:00 GMT-3
-      valor: 120,
-    };
+  it("soma despesa datada de 01/08 em agosto e a de 01/01 no próprio ano", async () => {
+    const despesaDeAgosto = { data: new Date("2026-08-01"), valor: 120 };
+    const despesaDeJaneiro = { data: new Date("2027-01-01"), valor: 50 };
     (PagamentoRepository.aggregate as jest.Mock).mockImplementation(
       simulateAggregate([]),
     );
     (DespesaRepository.aggregate as jest.Mock).mockImplementation(
-      simulateAggregate([despesaTardia]),
+      simulateAggregate([despesaDeAgosto, despesaDeJaneiro]),
     );
 
-    const [julho, agosto] = await Promise.all([
+    const [julho, agosto, dezembro, janeiro] = await Promise.all([
       getBalancoService("2026-07"),
       getBalancoService("2026-08"),
+      getBalancoService("2026-12"),
+      getBalancoService("2027-01"),
     ]);
 
-    expect(julho[0].despesas).toBe(120);
-    expect(agosto[0].despesas).toBe(0);
+    expect(julho[0].despesas).toBe(0);
+    expect(agosto[0].despesas).toBe(120);
+    expect(dezembro[0].despesas).toBe(0);
+    expect(janeiro[0].despesas).toBe(50);
+  });
+
+  it("sem período, usa o ano de Brasília mesmo depois das 21h de 31/12", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-31T22:00:00-03:00"));
+    (PagamentoRepository.aggregate as jest.Mock).mockResolvedValue([]);
+    (DespesaRepository.aggregate as jest.Mock).mockResolvedValue([]);
+
+    const balanco = await getBalancoService();
+    jest.useRealTimers();
+
+    expect(balanco[0].ano).toBe(2026);
   });
 
   it("calcula saldo por mês num período anual", async () => {

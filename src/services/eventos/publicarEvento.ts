@@ -30,7 +30,7 @@ export const publicarEventoService = async (
       corpo: `Novas fotos do evento ${evento.titulo}`,
       dados: {
         eventoId: String(evento._id),
-        url: `/mural/${evento._id}`,
+        url: `/mural?evento=${evento._id}`,
       },
     });
   } catch (error) {

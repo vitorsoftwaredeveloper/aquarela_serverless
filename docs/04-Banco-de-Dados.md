@@ -378,8 +378,8 @@ cobrancas: [{                     // COB-03 — capado nas últimas 12 entradas
 ```
 
 > **`inadimplenteDesde` não substitui `status`.** `status: "atrasado"` continua
-> significando "vencimento passou" (transição feita por
-> `atualizarMensalidadesAtrasadas`). `inadimplenteDesde` marca o **corte formal**
+> significando "vencimento passou" — vira só quando o dia do vencimento termina
+> em Brasília (transição feita por `atualizarMensalidadesAtrasadas`). `inadimplenteDesde` marca o **corte formal**
 > depois da carência configurada em `configPrecos.inadimplencia` — é o que
 > alimenta `GET /financeiro/inadimplentes` e o KPI do dashboard a partir de
 > agora. Entre o vencimento e o corte a mensalidade é `atrasado` **e não**
@@ -459,7 +459,7 @@ inadimplencia: { diasCarencia: number }
 - **Histórico:** `agendasDiarias.find({ criancaId, data: { $gte, $lte } }).sort({ data: -1 })`.
 - **Meses do responsável:** `mensalidades.find({ criancaId, ano }).sort({ mes })`.
 - **Inadimplentes:** `mensalidades.find({ inadimplenteDesde: { $ne: null } })` + join lógico com `criancas`.
-- **Balanço mensal:** agregação de `mensalidades` pagas − `despesas` no período (`$group` por mês/ano).
+- **Balanço mensal:** agregação de `pagamentos` com `status: "pago"` por `pagoEm` (fuso de São Paulo) − `despesas` por `data` (dia de calendário, UTC).
 - **Alunos da turma:** `criancas.find({ turmaId })`.
 
 ---

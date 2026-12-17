@@ -1,3 +1,4 @@
+import { hojeMeiaNoiteBrasil } from "../../utils/date";
 import { getMesesDoAno } from "./mesesDoAno";
 
 export interface IBalancoMes {
@@ -18,7 +19,7 @@ const parsePeriodo = (periodo?: string): { ano: number; mes?: number } => {
     return { ano: Number(periodo) };
   }
 
-  return { ano: new Date().getUTCFullYear() };
+  return { ano: hojeMeiaNoiteBrasil().getUTCFullYear() };
 };
 
 /**

@@ -3,13 +3,31 @@ import { isGestao } from "../../types/auth";
 import { IEvento } from "../../types/eventos";
 import { IUsuario } from "../../types/usuarios";
 import { exigirEncontrado, httpError, STATUS_CODE } from "../../utils/errors";
-import { assertProfessorDaTurma } from "./turmaAccess";
+import { assertProfessorDaTurma, loadTurmaAcessivel } from "./turmaAccess";
 
 export const buscarEvento = async (eventoId: string): Promise<IEvento> =>
   exigirEncontrado(
     await EventoRepository.findById(eventoId),
     "Evento não encontrado.",
   );
+
+export const assertDestinoDoEvento = async (
+  requester: IUsuario,
+  turmaId?: string | null,
+): Promise<void> => {
+  if (turmaId) {
+    await loadTurmaAcessivel(requester, turmaId, "TURMA_NOT_FOUND");
+    return;
+  }
+
+  if (requester.papel === "professor") {
+    throw httpError(
+      STATUS_CODE.FORBIDDEN,
+      "FORBIDDEN",
+      "Professor só publica evento vinculado a uma turma.",
+    );
+  }
+};
 
 export const loadEventoGerenciavel = async (
   requester: IUsuario,

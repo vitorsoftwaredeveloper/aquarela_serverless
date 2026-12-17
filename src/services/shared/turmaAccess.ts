@@ -5,6 +5,7 @@ import { IUsuario } from "../../types/usuarios";
 import { idsUnicos } from "../../utils/colecoes";
 import { exigirEncontrado, httpError, STATUS_CODE } from "../../utils/errors";
 import { resolveProfessorId } from "./requester";
+import { filtroCriancasDoResponsavel } from "./vinculoResponsavel";
 
 const foraDasSuasTurmas = () =>
   httpError(
@@ -75,7 +76,7 @@ const turmaIdsVisiveis = async (
   if (requester.papel === "professor") return turmaIdsDoProfessor(requester);
 
   const criancas = await CriancaRepository.find(
-    { _id: { $in: requester.criancasVinculadas ?? [] } },
+    filtroCriancasDoResponsavel(requester),
     { turmaId: 1 },
   );
   return idsUnicos(criancas.map((crianca) => crianca.turmaId));
@@ -83,7 +84,7 @@ const turmaIdsVisiveis = async (
 
 export const filtroTurmasVisiveis = async (requester: IUsuario) => ({
   $or: [
-    { turmaId: { $exists: false } },
+    { turmaId: null },
     { turmaId: { $in: await turmaIdsVisiveis(requester) } },
   ],
 });

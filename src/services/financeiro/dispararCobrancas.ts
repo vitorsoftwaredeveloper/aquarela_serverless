@@ -2,7 +2,7 @@ import { MensalidadeRepository } from "../../repositories/mensalidade.repository
 import { CriancaRepository } from "../../repositories/crianca.repository";
 import { DispositivoRepository } from "../../repositories/dispositivo.repository";
 import { enviarNotificacao } from "../notificacoes/enviarNotificacao";
-import { hojeMeiaNoiteBrasil, inicioMesBrasil } from "../../utils/date";
+import { hojeMeiaNoiteBrasil, inicioMesCalendario } from "../../utils/date";
 import {
   acrescentarNoGrupo,
   idsUnicos,
@@ -66,14 +66,14 @@ export const dispararCobrancasService = async (
   dryRun: boolean,
 ): Promise<IResultadoDisparoCobrancas> => {
   const hoje = hojeMeiaNoiteBrasil();
-  const fimMesCorrente = inicioMesBrasil(
+  const inicioProximoMes = inicioMesCalendario(
     hoje.getUTCFullYear(),
     hoje.getUTCMonth() + 2,
   );
 
   const candidatas = await MensalidadeRepository.find({
     status: { $in: STATUS_EM_ABERTO },
-    vencimento: { $lt: fimMesCorrente },
+    vencimento: { $lt: inicioProximoMes },
   });
 
   const jaCobradaHoje = ({ cobrancas = [] }: IMensalidade) =>

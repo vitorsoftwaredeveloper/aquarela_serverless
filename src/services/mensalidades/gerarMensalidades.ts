@@ -1,5 +1,6 @@
 import { CriancaRepository } from "../../repositories/crianca.repository";
 import { ICrianca } from "../../types/criancas";
+import { hojeMeiaNoiteBrasil } from "../../utils/date";
 import { criarMensalidadeSeNaoExiste } from "./criarMensalidadeSeNaoExiste";
 
 const DEZEMBRO = 12;
@@ -52,10 +53,10 @@ export const gerarMensalidadesAnoService = async (
 export const gerarMensalidadesIniciais = async (
   crianca: Pick<ICrianca, "_id" | "financeiro">,
 ): Promise<void> => {
-  const agora = new Date();
+  const hoje = hojeMeiaNoiteBrasil();
   await gerarMensalidades(
     [crianca],
-    agora.getUTCFullYear(),
-    mesesEntre(agora.getUTCMonth() + 1, DEZEMBRO),
+    hoje.getUTCFullYear(),
+    mesesEntre(hoje.getUTCMonth() + 1, DEZEMBRO),
   );
 };

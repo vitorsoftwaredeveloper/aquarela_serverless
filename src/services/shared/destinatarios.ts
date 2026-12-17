@@ -8,7 +8,7 @@ export const usuarioIdsVinculados = (
 ): string[] => idsUnicos(responsaveis.map(({ usuarioId }) => usuarioId));
 
 export const destinatariosDaTurmaOuEscola = async (
-  turmaId?: string,
+  turmaId?: string | null,
 ): Promise<string[]> => {
   if (!turmaId) {
     const usuarios = await UsuarioRepository.find({}, { _id: 1 });

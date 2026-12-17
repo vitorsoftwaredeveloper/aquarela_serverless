@@ -6,6 +6,7 @@ import { idsUnicos, indexarPorId } from "../../utils/colecoes";
 import { httpError, STATUS_CODE } from "../../utils/errors";
 import { withFotoUrls } from "../shared/fotoUpload";
 import { turmaIdsDoProfessor } from "../shared/turmaAccess";
+import { filtroCriancasDoResponsavel } from "../shared/vinculoResponsavel";
 
 export interface IListCriancasFilters {
   turmaId?: string;
@@ -48,10 +49,7 @@ export const listCriancasService = async (
   }
 
   if (requester.papel === "responsavel") {
-    query.$or = [
-      { _id: { $in: requester.criancasVinculadas ?? [] } },
-      { "responsaveis.usuarioId": String(requester._id) },
-    ];
+    Object.assign(query, filtroCriancasDoResponsavel(requester));
   }
 
   if (filters.nome) {

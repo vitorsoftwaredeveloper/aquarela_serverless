@@ -38,6 +38,7 @@ removeTurma:
   handler: src/handlers/turmas/removeTurma.execute
   iamRoleStatementsInherit: true
   iamRoleStatements:
+    - ${self:custom.iam.apagarFotos}
     - ${self:custom.iam.lerChaveCriptografia}
   events:
     - httpApi:

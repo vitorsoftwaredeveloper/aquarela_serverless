@@ -612,7 +612,7 @@ Pontos reduzidos de FOT-05 (5→3) refletem o escopo menor sem a lógica de bloq
 | ID     | Tarefa                                                                    | Prio | Pts | Camada | Dep.           | AC                                                                                             |
 | ------ | ------------------------------------------------------------------------- | ---- | --- | ------ | -------------- | ------------------------------------------------------------------------------------------------- |
 | OPS-01 | ✅ **Responsável não adiciona nem concede `podeRetirar`** (add é admin-only; edit/remove trava `podeRetirar`) | 🔴 | 5 | FS | CAD-09 | Ver regra detalhada abaixo; comparação por `usuarioId`/CPF normalizado, **nunca por índice do array** |
-| OPS-02 | ✅ **Balanço em regime de caixa + fuso GMT-3** (back e front prontos — rótulo "regime de caixa — data do pagamento" no `aquarela_app`) | 🔴   | 5   | FS     | FIN-11         | Pagamento de 31/07 23:00 GMT-3 aparece em **julho**; despesa lançada 31/07 22h idem            |
+| OPS-02 | ✅ **Balanço em regime de caixa + fuso GMT-3** (back e front prontos — rótulo "regime de caixa — data do pagamento" no `aquarela_app`) | 🔴   | 5   | FS     | FIN-11         | Pagamento de 31/07 23:00 GMT-3 aparece em **julho**; despesa datada de 01/08 aparece em **agosto**            |
 | OPS-03 | ✅ **Múltiplos professores por turma** (`professorIds[]`)                 | 🔴   | 8   | FS     | CAD-06         | Migração sem downtime; todo ownership por turma passa a usar `includes`                        |
 | OPS-04 | ✅ **Ficha de cadastro da criança para impressão** (A4, `@media print`)   | 🟡   | 5   | FE     | CAD-08         | Sem endpoint novo e sem lib de PDF — impressão nativa do browser                               |
 | OPS-05 | ✅ **Notificação de aniversário** da criança                              | 🟡   | 5   | FS     | NOT-05         | Cron 08:00 GMT-3; responsáveis + professores da turma; idempotente no mesmo dia                |
@@ -684,9 +684,9 @@ fuso menores: `$month: "$data"` nas despesas usa **UTC** (despesa lançada dia 3
 2. O valor somado passa a ser **`pagamentos.valor`** (o que entrou no caixa), não
    `mensalidades.valor` — casa com a baixa manual em dinheiro, que aceita valor
    diferente do da mensalidade (`POST /pagamentos/manual`, §7.1).
-3. Despesas ganham o mesmo `timezone: "America/Sao_Paulo"` no `$month`.
-4. A janela `inicioPeriodo`/`fimPeriodo` passa a ser calculada em GMT-3
-   (reusar `utils/date.ts`, que já tem `hojeMeiaNoiteBrasil`), não `Date.UTC`.
+3. `despesas.data` é data de calendário (meia-noite UTC): `$month` e janela em
+   UTC.
+4. A janela de `pagoEm` é calculada em GMT-3 (`janelaDoAno`).
 5. O KPI "Entradas do mês" do dashboard usa o mesmo cálculo (mês corrente GMT-3).
 6. **Estorno já está coberto:** o webhook remove o `pagamento` do banco quando o
    MercadoPago reporta `refunded`, então ele some do balanço sozinho.

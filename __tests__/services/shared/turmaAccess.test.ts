@@ -4,7 +4,10 @@ import {
   loadCriancaAcessivel,
   loadCriancaDaTurmaDoProfessor,
 } from "../../../src/services/shared/criancaAccess";
-import { loadEventoGerenciavel } from "../../../src/services/shared/eventoAccess";
+import {
+  assertDestinoDoEvento,
+  loadEventoGerenciavel,
+} from "../../../src/services/shared/eventoAccess";
 import { resolveProfessorId } from "../../../src/services/shared/requester";
 import {
   filtroTurmasVisiveis,
@@ -147,6 +150,22 @@ describe("loadEventoGerenciavel", () => {
   });
 });
 
+describe("assertDestinoDoEvento", () => {
+  it("só a gestão deixa o evento para a escola inteira", async () => {
+    await expect(assertDestinoDoEvento(admin, null)).resolves.toBeUndefined();
+    await expect(assertDestinoDoEvento(professor, null)).rejects.toMatchObject(
+      proibido,
+    );
+  });
+
+  it("professor não manda evento para turma de outro", async () => {
+    turmaDe("p-2");
+    await expect(
+      assertDestinoDoEvento(professor, "t-1"),
+    ).rejects.toMatchObject(proibido);
+  });
+});
+
 describe("filtroTurmasVisiveis", () => {
   it("responsável vê o geral e as turmas dos filhos", async () => {
     (CriancaRepository.find as jest.Mock).mockResolvedValue([
@@ -155,7 +174,16 @@ describe("filtroTurmasVisiveis", () => {
       { turmaId: null },
     ]);
     await expect(filtroTurmasVisiveis(responsavel)).resolves.toEqual({
-      $or: [{ turmaId: { $exists: false } }, { turmaId: { $in: ["t-1"] } }],
+      $or: [{ turmaId: null }, { turmaId: { $in: ["t-1"] } }],
     });
+    expect(CriancaRepository.find).toHaveBeenCalledWith(
+      {
+        $or: [
+          { _id: { $in: ["c-1"] } },
+          { "responsaveis.usuarioId": "u-resp" },
+        ],
+      },
+      { turmaId: 1 },
+    );
   });
 });

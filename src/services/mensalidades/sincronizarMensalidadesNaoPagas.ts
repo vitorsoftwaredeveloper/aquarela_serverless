@@ -2,6 +2,7 @@ import { MensalidadeRepository } from "../../repositories/mensalidade.repository
 import { PagamentoRepository } from "../../repositories/pagamento.repository";
 import { IFinanceiroCrianca } from "../../types/criancas";
 import { STATUS_EM_ABERTO } from "../../types/mensalidades";
+import { hojeMeiaNoiteBrasil } from "../../utils/date";
 
 export const sincronizarMensalidadesNaoPagas = async (
   criancaId: string,
@@ -15,7 +16,7 @@ export const sincronizarMensalidadesNaoPagas = async (
 
   if (naoPagas.length === 0) return 0;
 
-  const agora = new Date();
+  const hoje = hojeMeiaNoiteBrasil();
 
   await MensalidadeRepository.updateMany(
     filtroNaoPagas,
@@ -38,7 +39,7 @@ export const sincronizarMensalidadesNaoPagas = async (
             $cond: [
               { $in: ["$status", STATUS_EM_ABERTO] },
               {
-                $cond: [{ $lt: ["$vencimento", agora] }, "atrasado", "aberto"],
+                $cond: [{ $lt: ["$vencimento", hoje] }, "atrasado", "aberto"],
               },
               "$status",
             ],

@@ -40,7 +40,7 @@ describe("dispararCobrancasService", () => {
 
     expect(MensalidadeRepository.find).toHaveBeenCalledWith({
       status: { $in: ["aberto", "atrasado"] },
-      vencimento: { $lt: new Date("2026-09-01T03:00:00.000Z") },
+      vencimento: { $lt: new Date("2026-09-01T00:00:00.000Z") },
     });
   });
 

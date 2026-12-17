@@ -6,7 +6,10 @@ import { IUsuario } from "../../types/usuarios";
 import { removerArquivo } from "../shared/arquivos";
 import { salvarFotoBase64, withFotoUrl } from "../shared/fotoUpload";
 import { assertPodeEditarProfessor } from "../shared/professorAccess";
-import { buscarProfessor } from "../shared/professorCadastro";
+import {
+  buscarProfessor,
+  copiarDadosParaUsuario,
+} from "../shared/professorCadastro";
 import { assertEmailLivre, normalizarEmail } from "../usuarios/verificarEmail";
 
 const trocarEmail = async (
@@ -47,6 +50,7 @@ export const updateProfessorService = async (
     },
   );
 
+  await copiarDadosParaUsuario(professor, payload);
   if (foto) await removerArquivo(professor.foto);
 
   return withFotoUrl(await buscarProfessor(professorId));

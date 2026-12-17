@@ -3,7 +3,13 @@ import { DespesaRepository } from "../../repositories/despesa.repository";
 import { PagamentoRepository } from "../../repositories/pagamento.repository";
 import { RelatorioAnualRepository } from "../../repositories/relatorioAnual.repository";
 import { IRelatorioAnualMes } from "../../types/relatorios";
-import { arredondar, janelaDoAno, mesBrasil } from "./anoFinanceiro";
+import {
+  arredondar,
+  janelaDoAno,
+  janelaDoAnoCalendario,
+  mesBrasil,
+  mesCalendario,
+} from "./anoFinanceiro";
 
 const MESES = Array.from({ length: 12 }, (_, indice) => indice + 1);
 
@@ -15,12 +21,12 @@ interface IAgregadoMes {
 
 const totalPorMes = (
   filtro: Record<string, unknown>,
-  campoData: string,
+  mes: Record<string, unknown>,
 ): PipelineStage[] => [
   { $match: filtro },
   {
     $group: {
-      _id: mesBrasil(campoData),
+      _id: mes,
       total: { $sum: "$valor" },
       quantidade: { $sum: 1 },
     },
@@ -35,10 +41,16 @@ export const agregarMesesDoAno = async (
 ): Promise<IRelatorioAnualMes[]> => {
   const [pagamentosPorMes, despesasPorMes] = await Promise.all([
     PagamentoRepository.aggregate<IAgregadoMes>(
-      totalPorMes({ status: "pago", pagoEm: janelaDoAno(ano) }, "$pagoEm"),
+      totalPorMes(
+        { status: "pago", pagoEm: janelaDoAno(ano) },
+        mesBrasil("$pagoEm"),
+      ),
     ).then(porMes),
     DespesaRepository.aggregate<IAgregadoMes>(
-      totalPorMes({ data: janelaDoAno(ano) }, "$data"),
+      totalPorMes(
+        { data: janelaDoAnoCalendario(ano) },
+        mesCalendario("$data"),
+      ),
     ).then(porMes),
   ]);
 

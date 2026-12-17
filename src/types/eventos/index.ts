@@ -14,7 +14,7 @@ export interface IEvento {
   titulo: string;
   descricao?: string;
   data: Date;
-  turmaId?: string;
+  turmaId?: string | null;
   autorId: string;
   fotos: IFotoEvento[];
   publicado: boolean;
@@ -27,7 +27,7 @@ export interface ICreateEventoPayload {
   titulo: string;
   descricao?: string;
   data: string;
-  turmaId?: string;
+  turmaId?: string | null;
 }
 
 export type IUpdateEventoPayload = Partial<ICreateEventoPayload>;

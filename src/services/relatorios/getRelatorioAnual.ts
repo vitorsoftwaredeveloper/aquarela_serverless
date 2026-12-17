@@ -2,6 +2,7 @@ import { RelatorioAnualRepository } from "../../repositories/relatorioAnual.repo
 import { anosComPagamento } from "../financeiro/anoFinanceiro";
 import { calcularRelatorioAnual } from "./gerarRelatorioAnual";
 import { IRelatorioAnualResponse } from "../../types/relatorios";
+import { hojeMeiaNoiteBrasil } from "../../utils/date";
 
 const listarAnosDisponiveis = async (): Promise<number[]> => {
   const [consolidados, comPagamento] = await Promise.all([
@@ -10,7 +11,7 @@ const listarAnosDisponiveis = async (): Promise<number[]> => {
   ]);
 
   const anos = new Set([
-    new Date().getUTCFullYear(),
+    hojeMeiaNoiteBrasil().getUTCFullYear(),
     ...consolidados.map((item) => item.ano),
     ...comPagamento,
   ]);
@@ -27,7 +28,7 @@ const listarAnosDisponiveis = async (): Promise<number[]> => {
 export const getRelatorioAnualService = async (
   anoParam?: string,
 ): Promise<IRelatorioAnualResponse> => {
-  const ano = Number(anoParam) || new Date().getUTCFullYear();
+  const ano = Number(anoParam) || hojeMeiaNoiteBrasil().getUTCFullYear();
 
   const [consolidado, anosDisponiveis] = await Promise.all([
     RelatorioAnualRepository.findOne({ ano }),

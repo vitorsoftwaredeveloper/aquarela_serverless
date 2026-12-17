@@ -1,8 +1,10 @@
 import { EventoRepository } from "../../repositories/evento.repository";
 import { IUpdateEventoPayload } from "../../types/eventos";
 import { IUsuario } from "../../types/usuarios";
-import { loadEventoGerenciavel } from "../shared/eventoAccess";
-import { loadTurmaAcessivel } from "../shared/turmaAccess";
+import {
+  assertDestinoDoEvento,
+  loadEventoGerenciavel,
+} from "../shared/eventoAccess";
 import { buscarEventoComFotos, IEventoComFotosUrl } from "./eventoComFotos";
 
 export const atualizarEventoService = async (
@@ -11,8 +13,8 @@ export const atualizarEventoService = async (
   payload: IUpdateEventoPayload,
 ): Promise<IEventoComFotosUrl> => {
   await loadEventoGerenciavel(requester, eventoId);
-  if (payload.turmaId) {
-    await loadTurmaAcessivel(requester, payload.turmaId, "TURMA_NOT_FOUND");
+  if (payload.turmaId !== undefined) {
+    await assertDestinoDoEvento(requester, payload.turmaId);
   }
 
   await EventoRepository.updateOne(

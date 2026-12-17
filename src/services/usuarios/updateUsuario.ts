@@ -6,6 +6,7 @@ import { IUpdateUsuarioPayload, IUsuario } from "../../types/usuarios";
 import { httpError, STATUS_CODE } from "../../utils/errors";
 import {
   assertProfessorNaoEhUnicoDeTurma,
+  copiarDadosParaProfessor,
   removerCadastroProfessor,
 } from "../shared/professorCadastro";
 import { buscarUsuario } from "./buscarUsuario";
@@ -44,6 +45,9 @@ export const updateUsuarioService = async (
   }
 
   await UsuarioRepository.updateOne({ _id: usuarioId }, { $set: payload });
+  if ((payload.papel ?? usuario.papel) === "professor") {
+    await copiarDadosParaProfessor(usuarioId, payload);
+  }
 
   return buscarUsuario(usuarioId);
 };

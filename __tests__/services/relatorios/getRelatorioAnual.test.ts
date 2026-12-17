@@ -2,6 +2,7 @@ import { getRelatorioAnualService } from "../../../src/services/relatorios/getRe
 import { RelatorioAnualRepository } from "../../../src/repositories/relatorioAnual.repository";
 import { PagamentoRepository } from "../../../src/repositories/pagamento.repository";
 import { calcularRelatorioAnual } from "../../../src/services/relatorios/gerarRelatorioAnual";
+import { hojeMeiaNoiteBrasil } from "../../../src/utils/date";
 
 jest.mock("../../../src/repositories/relatorioAnual.repository", () => ({
   RelatorioAnualRepository: { find: jest.fn(), findOne: jest.fn() },
@@ -64,7 +65,7 @@ describe("getRelatorioAnualService", () => {
   });
 
   it("usa o ano corrente quando o parâmetro vem ausente ou inválido", async () => {
-    const anoAtual = new Date().getUTCFullYear();
+    const anoAtual = hojeMeiaNoiteBrasil().getUTCFullYear();
 
     await getRelatorioAnualService(undefined);
     await getRelatorioAnualService("abc");
@@ -82,7 +83,7 @@ describe("getRelatorioAnualService", () => {
       { _id: 2025 },
       { _id: 2024 },
     ]);
-    const anoAtual = new Date().getUTCFullYear();
+    const anoAtual = hojeMeiaNoiteBrasil().getUTCFullYear();
 
     const resultado = await getRelatorioAnualService("2025");
 

@@ -279,7 +279,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 
 **Regras de vínculo e remoção:**
 - Uma criança pertence a **uma turma por vez**. Vincular a uma nova turma (ou `PATCH .../turma`) substitui o vínculo anterior.
-- **Remover turma** com crianças ativas é bloqueado (`409`): o admin deve antes realocar/desvincular as crianças (o front pode oferecer "mover todos para a turma X"). Ao remover, avisos e **planos de aula** vinculados à turma são apagados em cascata (hard delete).
+- **Remover turma** com crianças ativas é bloqueado (`409`): o admin deve antes realocar/desvincular as crianças (o front pode oferecer "mover todos para a turma X"). Ao remover, avisos, **planos de aula** e **eventos do mural** (com as fotos no S3) vinculados à turma são apagados em cascata (hard delete).
 - **Remover professor** vinculado a uma turma retorna aviso/`409`; trocar a professora da turma é feito via `PUT /turmas/{id}`.
 
 ### Agenda diária
@@ -449,6 +449,8 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 >
 > Remover uma turma (`DELETE /turmas/{id}`) apaga junto os avisos vinculados a
 > ela (`turmaId`) — mural não tem valor de histórico independente da turma.
+> `turmaId: null` no `PUT` devolve o aviso para todas as turmas; omitir o campo
+> mantém a turma atual.
 
 ### Financeiro / Pagamentos
 | GET | `/mensalidades?criancaId=&ano=` | responsavel*/admin | Meses pagos/em aberto |
@@ -667,8 +669,8 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 > **Seleção — a parte que erra fácil.** O sistema **pré-gera as 12 competências
 > do ano** (`gerarMensalidadesAno`, 1º de janeiro), então filtrar por
 > `status: "aberto"` sozinho cobraria dezembro em fevereiro. O filtro correto é
-> `status ∈ {aberto, atrasado}` **E** `vencimento <= último instante do mês
-> corrente (GMT-3)`.
+> `status ∈ {aberto, atrasado}` **E** `vencimento < dia 1 do próximo mês`
+> (data de calendário; "mês corrente" é o de Brasília).
 >
 > **Uma notificação por responsável, não por mensalidade.** Sem agregar, um
 > responsável com 3 filhos e 4 meses em aberto levaria 12 pushes num disparo só
@@ -786,9 +788,12 @@ Correção (**regime de caixa**, decisão travada em 01/08/2026):
 2. Soma **`pagamentos.valor`** (o que entrou no caixa), não `mensalidades.valor`
    — casa com a baixa manual em dinheiro, que aceita valor diferente do da
    mensalidade (§7.1).
-3. Despesas ganham o mesmo `timezone: "America/Sao_Paulo"` no `$month`.
-4. `inicioPeriodo`/`fimPeriodo` calculados em GMT-3 (reusar `utils/date.ts`,
-   que já tem `hojeMeiaNoiteBrasil`), não `Date.UTC`.
+3. `despesas.data` é **data de calendário** (dia digitado, gravado como
+   meia-noite UTC), não instante: usa `$month` e janela em UTC. Aplicar o fuso de
+   São Paulo jogava a despesa do dia 1 para o mês anterior (corrigido em
+   17/12/2026).
+4. Só a janela de `pagoEm`, que é instante, é calculada em GMT-3
+   (`janelaDoAno`); a de despesas usa `janelaDoAnoCalendario`.
 5. O KPI "Entradas do mês" do dashboard usa o mesmo cálculo.
 6. **Estorno já está coberto:** o webhook remove o `pagamento` do banco quando o
    MercadoPago reporta `refunded`, então some do balanço sozinho.

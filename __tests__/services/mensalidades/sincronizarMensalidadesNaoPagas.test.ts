@@ -36,6 +36,19 @@ describe("sincronizarMensalidadesNaoPagas", () => {
     expect(options).toEqual({ updatePipeline: true });
   });
 
+  it("só considera atrasada depois que o dia do vencimento termina em Brasília", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-05T23:59:00-03:00"));
+    (MensalidadeRepository.find as jest.Mock).mockResolvedValue([{ _id: "m1" }]);
+
+    await sincronizarMensalidadesNaoPagas("crianca-1", financeiro);
+    jest.useRealTimers();
+
+    const [, pipeline] = (MensalidadeRepository.updateMany as jest.Mock).mock
+      .calls[0];
+    const [, corte] = pipeline[1].$set.status.$cond[1].$cond[0].$lt;
+    expect(corte).toEqual(new Date("2026-12-05"));
+  });
+
   it("remove pagamentos pendentes com valor antigo, preservando os do valor novo", async () => {
     (MensalidadeRepository.find as jest.Mock).mockResolvedValue([{ _id: "m1" }]);
 

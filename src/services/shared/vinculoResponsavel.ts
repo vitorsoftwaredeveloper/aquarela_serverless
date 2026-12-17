@@ -1,4 +1,12 @@
 import { UsuarioRepository } from "../../repositories/usuario.repository";
+import { IUsuario } from "../../types/usuarios";
+
+export const filtroCriancasDoResponsavel = (responsavel: IUsuario) => ({
+  $or: [
+    { _id: { $in: responsavel.criancasVinculadas ?? [] } },
+    { "responsaveis.usuarioId": String(responsavel._id) },
+  ],
+});
 
 export const sincronizarCriancasVinculadas = async (
   criancaId: string,

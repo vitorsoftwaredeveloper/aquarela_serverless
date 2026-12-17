@@ -9,7 +9,11 @@ jest.mock("../../../src/repositories/usuario.repository", () => ({
   UsuarioRepository: { findById: jest.fn(), updateOne: jest.fn() },
 }));
 jest.mock("../../../src/repositories/professor.repository", () => ({
-  ProfessorRepository: { findOne: jest.fn(), deleteOne: jest.fn() },
+  ProfessorRepository: {
+    findOne: jest.fn(),
+    updateOne: jest.fn(),
+    deleteOne: jest.fn(),
+  },
 }));
 jest.mock("../../../src/repositories/turma.repository", () => ({
   TurmaRepository: { find: jest.fn(), updateMany: jest.fn() },
@@ -86,10 +90,13 @@ describe("updateUsuarioService — troca de papel", () => {
     expect(changeCognitoUserGroup).not.toHaveBeenCalled();
   });
 
-  it("edição sem troca de papel não toca no cadastro de professor", async () => {
+  it("edição do nome da professora chega também ao cadastro de professor", async () => {
     await updateUsuarioService("usuario-1", { nome: "Maria Heloísa" });
 
-    expect(ProfessorRepository.findOne).not.toHaveBeenCalled();
+    expect(ProfessorRepository.updateOne).toHaveBeenCalledWith(
+      { usuarioId: "usuario-1" },
+      { $set: { nome: "Maria Heloísa" } },
+    );
     expect(ProfessorRepository.deleteOne).not.toHaveBeenCalled();
     expect(changeCognitoUserGroup).not.toHaveBeenCalled();
     expect(UsuarioRepository.updateOne).toHaveBeenCalledWith(
