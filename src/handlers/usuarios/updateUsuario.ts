@@ -7,12 +7,13 @@ import { updateUsuarioService } from "../../services/usuarios/updateUsuario";
 import { sendSuccessResponse } from "../../utils/http";
 
 export const execute = withErrorHandling(
-  requireRole("admin")(async (event): Promise<APIGatewayProxyResult> => {
+  requireRole("admin")(async (event, auth): Promise<APIGatewayProxyResult> => {
     const payload = validateBody(updateUsuarioSchema, event.body);
 
     const usuario = await updateUsuarioService(
       event.pathParameters.id,
       payload,
+      auth,
     );
 
     return sendSuccessResponse(usuario);

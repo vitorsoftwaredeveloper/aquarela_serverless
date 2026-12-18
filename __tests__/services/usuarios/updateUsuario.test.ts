@@ -4,6 +4,7 @@ import { ProfessorRepository } from "../../../src/repositories/professor.reposit
 import { TurmaRepository } from "../../../src/repositories/turma.repository";
 import { changeCognitoUserGroup } from "../../../src/libs/cognito";
 import { deleteObject, getFotosBucket } from "../../../src/libs/s3";
+import { CriancaRepository } from "../../../src/repositories/crianca.repository";
 
 jest.mock("../../../src/repositories/usuario.repository", () => ({
   UsuarioRepository: { findById: jest.fn(), updateOne: jest.fn() },
@@ -22,6 +23,9 @@ jest.mock("../../../src/libs/cognito", () => ({
   changeCognitoUserGroup: jest.fn(),
 }));
 jest.mock("../../../src/libs/s3");
+jest.mock("../../../src/repositories/crianca.repository", () => ({
+  CriancaRepository: { updateMany: jest.fn() },
+}));
 
 const professora = {
   _id: "usuario-1",
@@ -103,5 +107,46 @@ describe("updateUsuarioService — troca de papel", () => {
       { _id: "usuario-1" },
       { $set: { nome: "Maria Heloísa" } },
     );
+  });
+});
+
+describe("updateUsuarioService — responsável", () => {
+  it("nome e telefone novos vão para a ficha de cada filho", async () => {
+    (UsuarioRepository.findById as jest.Mock).mockResolvedValue({
+      _id: "usuario-9",
+      email: "ana@example.com",
+      papel: "responsavel",
+    });
+
+    await updateUsuarioService("usuario-9", {
+      nome: "Ana Souza",
+      telefone: "11988887777",
+    });
+
+    expect(CriancaRepository.updateMany).toHaveBeenCalledWith(
+      { "responsaveis.usuarioId": "usuario-9" },
+      {
+        $set: {
+          "responsaveis.$[responsavel].nome": "Ana Souza",
+          "responsaveis.$[responsavel].telefone": "11988887777",
+        },
+      },
+      { arrayFilters: [{ "responsavel.usuarioId": "usuario-9" }] },
+    );
+  });
+});
+
+describe("updateUsuarioService — própria conta", () => {
+  it("admin não troca o próprio papel", async () => {
+    (UsuarioRepository.findById as jest.Mock).mockResolvedValue({
+      _id: "admin-1",
+      cognitoSub: "sub-admin",
+      email: "admin@aquarela.com",
+      papel: "admin",
+    });
+
+    await expect(
+      updateUsuarioService("admin-1", { papel: "responsavel" }, { sub: "sub-admin" }),
+    ).rejects.toMatchObject({ statusCode: 409, code: "PROPRIO_PAPEL" });
   });
 });

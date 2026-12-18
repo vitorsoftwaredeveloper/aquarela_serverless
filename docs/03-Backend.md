@@ -453,7 +453,7 @@ Base: `/v1`. Todos exigem JWT, exceto os marcados como público.
 > mantém a turma atual.
 
 ### Financeiro / Pagamentos
-| GET | `/mensalidades?criancaId=&ano=` | responsavel*/admin | Meses pagos/em aberto |
+| GET | `/mensalidades?criancaId=&ano=` | responsavel*/admin | Meses pagos/em aberto. Mês pago traz `pagamento: { metodo, pagoEm, txid, valor }` para o recibo |
 > Geração de mensalidade: `POST /criancas` já cria, na hora do cadastro, a mensalidade de cada mês do mês corrente até dezembro do ano corrente (`gerarMensalidadesIniciais`) — sem isso a criança ficaria sem cobrança até o cron mensal (`gerarMensalidadesDoMes`, dia 1 de cada mês) gerar a competência seguinte. Ambos idempotentes via índice único `{criancaId, ano, mes}`. Mensalidade não é proporcional a cadastro no meio do mês — sempre o valor cheio de `crianca.financeiro.valorMensalidade`.
 
 > **Mudança de valor/vencimento propaga (`sincronizarMensalidadesNaoPagas`):** todo `PUT /criancas/{id}` que traz `financeiro` reaplica `valorMensalidade` e `diaVencimento` em **todas as mensalidades da criança que não estão `pago`** (`aberto`, `atrasado`, `cancelado`). Mensalidade `pago` nunca é tocada — é histórico financeiro. Sem isso o cadastro mostrava o valor novo e a tela do responsável continuava cobrando o antigo, porque as competências já existiam com o valor da geração. O `vencimento` é recalculado por competência (`$dateFromParts` com `{ano, mes, diaVencimento}`) e o par `aberto`/`atrasado` é reavaliado contra a nova data (vencimento empurrado para o futuro volta a `aberto`). Pagamentos PIX pendentes dessas mensalidades **com o valor antigo** são apagados — o QR já emitido cobraria o valor errado; pendentes que já batem com o novo valor sobrevivem.
@@ -757,8 +757,11 @@ administrativa. Regra em `assertMutacaoResponsaveis`
 | Editar nome/telefone/parentesco/CPF de entrada já existente | permitido |
 
 > A comparação entre o array do banco e o do payload casa cada entrada por
-> **CPF normalizado** (só dígitos) e, quando existe, confere também o
-> `usuarioId` — **nunca por posição no array**. Comparar por índice deixa o
+> **CPF normalizado** (só dígitos) e confere também o `usuarioId` —
+> **nunca por posição no array** e nunca só pelo `usuarioId`: trocar o CPF de
+> quem já está na lista vira pessoa nova (`403 RESPONSAVEL_EXCLUSIVO_ADMIN`),
+> senão o responsável trocaria o outro por um terceiro e receberia a senha
+> do acesso criado. A mesma pessoa duas vezes na lista também é barrada. Comparar por índice deixa o
 > bypass trivial: basta reordenar o array para uma entrada com
 > `podeRetirar: true` "virar" outra. Não existe `cpfHash` por entrada de
 > `responsaveis` (só `criancas.cpfHash`, da própria criança) — a comparação usa
@@ -935,7 +938,8 @@ Validar todo payload de entrada antes do service. `ajv-formats` para data/hora/e
 4. Idempotência: usar `txid`/`payment_id` para evitar dupla baixa.
 5. **Estorno (`status: refunded`):** o mesmo webhook, ao rebuscar o pagamento na API do MercadoPago e encontrar `refunded`, **remove o `pagamento` do banco** e reverte a `mensalidade` vinculada para `aberto` (limpando `mensalidadeId.pagamentoId`) — a competência volta a ser cobrável, um novo PIX pode ser gerado. Ver `src/services/pagamentos/sincronizarComProvedor.ts`.
 6. **Pagamento pendente já existente:** `POST /pagamentos` para uma mensalidade que já tem cobrança `pendente` responde `409 PAGAMENTO_PENDENTE` (em vez de devolver a cobrança antiga). O front trata isso como qualquer erro genérico de `criarPagamento` — mostra a mensagem da API no modal PIX com o botão "Tentar de novo". **Não confundir com `409 MENSALIDADE_PAGA`**, que é tratado como confirmação (mensalidade já quitada), não como erro.
-7. **Reconciliação de pendências:** um cron (a cada 30 min) consulta o MercadoPago para cobranças `pendente` sem confirmação. A cada consulta sem resolução incrementa `tentativasReconciliacao`; na 2ª tentativa sem sucesso a cobrança pendente é **removida**, liberando o responsável para gerar uma nova (sem erro). Enquanto a cobrança pendente existir, o responsável recebe `PAGAMENTO_PENDENTE` ao tentar gerar outra para a mesma mensalidade.
+7. **Validade e reconciliação de pendências:** a cobrança PIX vence em **60 min** (`date_of_expiration`, `VALIDADE_PIX_MINUTOS` em `src/libs/mercadopago.ts`) e leva o `_id` da mensalidade em `external_reference`. Um cron (a cada 30 min) consulta o MercadoPago para cobranças `pendente`; só depois que o QR venceu (60 min + 10 de folga) a pendente é **removida**, liberando o responsável para gerar uma nova. O cron diário `removerPagamentosNaoPagos` segue a mesma folga. Enquanto a cobrança pendente existir, o responsável recebe `PAGAMENTO_PENDENTE` ao tentar gerar outra para a mesma mensalidade.
+8. **PIX aprovado sem registro no banco** (pendente já removida, ou pendente apagada pela troca de valor da mensalidade): o webhook busca o pagamento no MercadoPago e, se `approved`, grava um `pagamento` `pago` para a mensalidade do `external_reference` e baixa a mensalidade. Se a mensalidade já estava paga por outro meio, o dinheiro fica registrado, a baixa não muda e sai um `console.error` para a secretaria conferir. `pagamentos.providerPaymentId` tem índice único (parcial) para o webhook repetido não gravar duas vezes.
 
 Credenciais do MercadoPago e strings de conexão do Mongo ficam em **SSM Parameter Store** por stage, referenciadas em `config/<stage>.json`.
 
@@ -947,7 +951,7 @@ Fluxo separado do PIX: usado quando o responsável paga em espécie (ex.: na sec
 2. Bloqueado (`409`) se a mensalidade já está `pago` (`MENSALIDADE_PAGA`) ou `cancelado` (`MENSALIDADE_CANCELADA`) — mesmos códigos de erro do fluxo PIX (`createPagamentoService`). O front trata `MENSALIDADE_PAGA` como confirmação silenciosa (fecha o formulário e recarrega a lista, sem mostrar erro).
 3. Grava um `pagamentos` com `metodo:"dinheiro"`, `provedor:"manual"`, `status:"pago"` já direto (nunca passa por `pendente`), `pagoEm` = timestamp do servidor (nunca do payload), e `recebidoPor` = `_id` do admin autenticado — trilha de auditoria da baixa financeira exigida na seção 9. `txid` continua existindo no schema (gerado via `randomUUID()`, mesmo mecanismo do PIX) mas não representa uma transação PIX real — é só o identificador interno único do pagamento.
 4. Em transação (replicaSet): atualiza a `mensalidade` pra `pago` + `pagamentoId`, e expira (`status:"expirado"`) qualquer `pagamento` PIX `pendente` da mesma mensalidade — mesma limpeza que o webhook do MercadoPago já faz ao confirmar, evitando um QR PIX pendente "vivo" pra uma mensalidade já paga em dinheiro.
-5. Sem webhook, sem reconciliação — a baixa é síncrona no próprio `POST`. `GET /pagamentos/{txid}` e `GET /mensalidades?criancaId=&ano=` continuam funcionando sem mudança: pro responsável, uma mensalidade paga em dinheiro aparece igual a uma paga por PIX (`status:"pago"`), só sem `pixCopiaECola`/`qrBase64`.
+5. Sem webhook, sem reconciliação — a baixa é síncrona no próprio `POST`. `GET /pagamentos/{txid}` e `GET /mensalidades?criancaId=&ano=` continuam funcionando sem mudança: pro responsável, uma mensalidade paga em dinheiro aparece igual a uma paga por PIX (`status:"pago"`), só sem `pixCopiaECola`/`qrBase64`. O recibo diferencia pela `pagamento.metodo` que `GET /mensalidades` devolve junto do mês pago.
 
 ---
 

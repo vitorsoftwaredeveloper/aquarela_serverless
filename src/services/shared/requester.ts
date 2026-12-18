@@ -11,12 +11,6 @@ interface ICacheEntry<T> {
   expiresAt: number;
 }
 
-/**
- * Cache em memória do container Lambda (warm start reaproveita). Evita 2
- * queries fixas (`usuarios` + `professores`) em toda invocação autenticada;
- * TTL curto porque papel/vínculo raramente muda no meio de uma sessão.
- */
-const requesterCache = new Map<string, ICacheEntry<IUsuario>>();
 const professorIdCache = new Map<string, ICacheEntry<string>>();
 
 const getCached = <T>(
@@ -43,16 +37,12 @@ const setCached = <T>(
 export const resolveRequester = async (
   auth: AuthClaims,
 ): Promise<IUsuario> => {
-  const cached = getCached(requesterCache, auth.sub);
-  if (cached) return cached;
-
   const usuario = await UsuarioRepository.findOne({ cognitoSub: auth.sub });
 
   if (!usuario) {
     throw httpError(STATUS_CODE.FORBIDDEN, "FORBIDDEN", "Usuário sem acesso.");
   }
 
-  setCached(requesterCache, auth.sub, usuario);
   return usuario;
 };
 

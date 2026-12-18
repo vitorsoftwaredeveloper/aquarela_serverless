@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { PagamentoRepository } from "../../repositories/pagamento.repository";
-import { criarCobrancaPix } from "../../libs/mercadopago";
+import { criarCobrancaPix, VALIDADE_PIX_MINUTOS } from "../../libs/mercadopago";
 import { IPagamento } from "../../types/pagamentos";
 import { IUsuario } from "../../types/usuarios";
 import { loadCriancaAcessivel } from "../shared/criancaAccess";
@@ -24,7 +24,7 @@ export const createPagamentoService = async (
     throw httpError(
       STATUS_CODE.CONFLICT,
       "PAGAMENTO_PENDENTE",
-      "Já existe um pagamento pendente para esta mensalidade. Aguarde a resolução do pagamento até 1 hora após a criação.",
+      `Já existe um pagamento pendente para esta mensalidade. Aguarde a resolução do pagamento até ${VALIDADE_PIX_MINUTOS} minutos após a criação.`,
     );
   }
 
@@ -55,6 +55,7 @@ export const createPagamentoService = async (
       valor: mensalidade.valor,
       descricao: `Mensalidade ${mensalidade.mes}/${mensalidade.ano}`,
       payerEmail: requester.email,
+      mensalidadeId: String(mensalidade._id),
     });
 
     await PagamentoRepository.updateOne(

@@ -125,30 +125,12 @@ export const assertMutacaoResponsaveis = (
       responsavel,
     ]),
   );
-  const porUsuarioId = new Map<string, IResponsavel>(
-    crianca.responsaveis
-      .filter((responsavel) => responsavel.usuarioId)
-      .map((responsavel) => [String(responsavel.usuarioId), responsavel]),
-  );
   const casados = new Set<IResponsavel>();
 
   for (const novo of payload.responsaveis) {
-    const porCpfMatch = porCpf.get(onlyDigits(novo.cpf));
-    const porUsuarioIdMatch = novo.usuarioId
-      ? porUsuarioId.get(String(novo.usuarioId))
-      : undefined;
+    const existente = porCpf.get(onlyDigits(novo.cpf));
 
-    if (
-      porCpfMatch &&
-      porUsuarioIdMatch &&
-      porCpfMatch !== porUsuarioIdMatch
-    ) {
-      throw responsavelExclusivoAdmin();
-    }
-
-    const existente = porCpfMatch ?? porUsuarioIdMatch;
-
-    if (!existente) {
+    if (!existente || casados.has(existente)) {
       throw responsavelExclusivoAdmin();
     }
 

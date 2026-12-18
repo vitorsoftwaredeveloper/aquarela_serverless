@@ -53,7 +53,10 @@ export const listCriancasService = async (
   }
 
   if (filters.nome) {
-    query.nome = { $regex: filters.nome, $options: "i" };
+    query.nome = {
+      $regex: filters.nome.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      $options: "i",
+    };
   }
 
   const criancas = await CriancaRepository.find(query, null, {

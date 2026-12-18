@@ -211,6 +211,8 @@ Uma por criança + competência (mês/ano).
   pagoEm?: Date, createdAt, updatedAt
 }
 ```
+`providerPaymentId` tem índice único parcial (só quando é string): o webhook repetido de um PIX aprovado sem registro local não grava dois pagamentos.
+
 `provedor:"manual"` = pagamento em dinheiro físico registrado por um admin (`POST /pagamentos/manual`, ver docs/03 §7.1): `status:"pago"` já na criação (nunca passa por `pendente`), `txid` gerado internamente (não é PIX real), `recebidoPor` obrigatório — trilha de auditoria de quem deu a baixa.
 
 ### `despesas`

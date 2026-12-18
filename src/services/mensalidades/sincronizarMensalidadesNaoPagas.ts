@@ -3,6 +3,7 @@ import { PagamentoRepository } from "../../repositories/pagamento.repository";
 import { IFinanceiroCrianca } from "../../types/criancas";
 import { STATUS_EM_ABERTO } from "../../types/mensalidades";
 import { hojeMeiaNoiteBrasil } from "../../utils/date";
+import { marcarInadimplentesService } from "../financeiro/marcarInadimplentes";
 
 export const sincronizarMensalidadesNaoPagas = async (
   criancaId: string,
@@ -46,6 +47,7 @@ export const sincronizarMensalidadesNaoPagas = async (
           },
         },
       },
+      { $unset: "inadimplenteDesde" },
     ],
     { updatePipeline: true },
   );
@@ -55,6 +57,8 @@ export const sincronizarMensalidadesNaoPagas = async (
     status: { $ne: "pago" },
     valor: { $ne: financeiro.valorMensalidade },
   });
+
+  await marcarInadimplentesService({ criancaId });
 
   return naoPagas.length;
 };

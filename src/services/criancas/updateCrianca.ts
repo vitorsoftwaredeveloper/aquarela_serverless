@@ -20,7 +20,11 @@ import {
   assertResponsaveisElegiveis,
   gravarComAcessos,
 } from "../shared/responsavelAcesso";
-import { sincronizarCriancasVinculadas } from "../shared/vinculoResponsavel";
+import { isGestao } from "../../types/auth";
+import {
+  propagarContatosAlterados,
+  sincronizarCriancasVinculadas,
+} from "../shared/vinculoResponsavel";
 
 export const updateCriancaService = async (
   requester: IUsuario,
@@ -93,6 +97,12 @@ export const updateCriancaService = async (
       String(crianca._id),
       usuarioIdsVinculados(crianca.responsaveis),
       usuarioIdsVinculados(responsaveis),
+    );
+    await propagarContatosAlterados(
+      requester,
+      isGestao(requester.papel),
+      crianca.responsaveis,
+      responsaveis,
     );
   }
 

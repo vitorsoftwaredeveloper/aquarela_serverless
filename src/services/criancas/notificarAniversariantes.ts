@@ -100,13 +100,23 @@ const notificarTurmas = async (aniversariantes: ICrianca[]): Promise<number> => 
   return destinos.length;
 };
 
+const ehAnoBissexto = (ano: number): boolean =>
+  (ano % 4 === 0 && ano % 100 !== 0) || ano % 400 === 0;
+
+const diasMesDoAniversario = (hoje: Date): string | { $in: string[] } => {
+  const diaMes = diaMesDeData(hoje);
+  return diaMes === "02-28" && !ehAnoBissexto(hoje.getUTCFullYear())
+    ? { $in: ["02-28", "02-29"] }
+    : diaMes;
+};
+
 export const notificarAniversariantesService =
   async (): Promise<IResultadoNotificarAniversariantes> => {
     const hoje = hojeMeiaNoiteBrasil();
 
     const aniversariantes = await CriancaRepository.find(
       {
-        nascimentoDiaMes: diaMesDeData(hoje),
+        nascimentoDiaMes: diasMesDoAniversario(hoje),
         $or: [
           { ultimoAniversarioNotificadoEm: null },
           { ultimoAniversarioNotificadoEm: { $lt: hoje } },

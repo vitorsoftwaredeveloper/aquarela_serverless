@@ -1,6 +1,7 @@
 import { sincronizarMensalidadesNaoPagas } from "../../../src/services/mensalidades/sincronizarMensalidadesNaoPagas";
 import { MensalidadeRepository } from "../../../src/repositories/mensalidade.repository";
 import { PagamentoRepository } from "../../../src/repositories/pagamento.repository";
+import { marcarInadimplentesService } from "../../../src/services/financeiro/marcarInadimplentes";
 
 jest.mock("../../../src/repositories/mensalidade.repository", () => ({
   MensalidadeRepository: {
@@ -11,6 +12,7 @@ jest.mock("../../../src/repositories/mensalidade.repository", () => ({
 jest.mock("../../../src/repositories/pagamento.repository", () => ({
   PagamentoRepository: { deleteMany: jest.fn() },
 }));
+jest.mock("../../../src/services/financeiro/marcarInadimplentes");
 
 const financeiro = { valorMensalidade: 1, diaVencimento: 5 };
 
@@ -47,6 +49,19 @@ describe("sincronizarMensalidadesNaoPagas", () => {
       .calls[0];
     const [, corte] = pipeline[1].$set.status.$cond[1].$cond[0].$lt;
     expect(corte).toEqual(new Date("2026-12-05"));
+  });
+
+  it("vencimento novo refaz a inadimplência da criança na hora", async () => {
+    (MensalidadeRepository.find as jest.Mock).mockResolvedValue([{ _id: "m1" }]);
+
+    await sincronizarMensalidadesNaoPagas("crianca-1", financeiro);
+
+    const [, pipeline] = (MensalidadeRepository.updateMany as jest.Mock).mock
+      .calls[0];
+    expect(pipeline).toContainEqual({ $unset: "inadimplenteDesde" });
+    expect(marcarInadimplentesService).toHaveBeenCalledWith({
+      criancaId: "crianca-1",
+    });
   });
 
   it("remove pagamentos pendentes com valor antigo, preservando os do valor novo", async () => {

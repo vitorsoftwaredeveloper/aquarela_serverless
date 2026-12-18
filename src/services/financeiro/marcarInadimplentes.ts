@@ -13,7 +13,9 @@ import { STATUS_EM_ABERTO } from "../../types/mensalidades";
  * o filtro já exclui quem tem o campo setado, então reexecuções no mesmo dia
  * não reprocessam nada.
  */
-export const marcarInadimplentesService = async (): Promise<{
+export const marcarInadimplentesService = async (
+  filtro: { criancaId?: string } = {},
+): Promise<{
   marcadas: number;
 }> => {
   const { inadimplencia } = await getConfigPrecosService();
@@ -22,6 +24,7 @@ export const marcarInadimplentesService = async (): Promise<{
   const agora = new Date();
 
   const candidatas = await MensalidadeRepository.find({
+    ...filtro,
     status: { $in: STATUS_EM_ABERTO },
     inadimplenteDesde: null,
   });

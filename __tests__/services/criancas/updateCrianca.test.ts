@@ -268,6 +268,55 @@ describe("updateCriancaService", () => {
         });
       });
 
+      it("trocar o CPF de quem já está na lista é barrado (vira pessoa nova)", async () => {
+        mockCrianca({ responsaveis: [anaComUsuario] });
+
+        await expect(
+          updateCriancaService(responsavel, "crianca-1", {
+            responsaveis: [
+              {
+                ...anaComUsuario,
+                nome: "Terceiro",
+                cpf: "390.533.447-05",
+                email: "terceiro@example.com",
+              },
+            ],
+          }),
+        ).rejects.toMatchObject({
+          statusCode: 403,
+          code: "RESPONSAVEL_EXCLUSIVO_ADMIN",
+        });
+
+        expect(CriancaRepository.updateOne).not.toHaveBeenCalled();
+      });
+
+      it("repetir a mesma pessoa duas vezes na lista é barrado", async () => {
+        mockCrianca({ responsaveis: [anaComUsuario] });
+
+        await expect(
+          updateCriancaService(responsavel, "crianca-1", {
+            responsaveis: [anaComUsuario, anaComUsuario],
+          }),
+        ).rejects.toMatchObject({
+          statusCode: 403,
+          code: "RESPONSAVEL_EXCLUSIVO_ADMIN",
+        });
+      });
+
+      it("responsável não renomeia a conta do outro responsável", async () => {
+        const joao = { ...anaComUsuario, usuarioId: "usuario-joao", nome: "João", cpf: "390.533.447-05", email: "joao@example.com" };
+        mockCrianca({ responsaveis: [anaComUsuario, joao] });
+
+        await updateCriancaService(responsavel, "crianca-1", {
+          responsaveis: [anaComUsuario, { ...joao, nome: "Outro Nome" }],
+        });
+
+        const alvos = (UsuarioRepository.updateOne as jest.Mock).mock.calls.map(
+          ([filtro]) => filtro._id,
+        );
+        expect(alvos).not.toContain("usuario-joao");
+      });
+
       it("editar nome/telefone/cpf de uma entrada passa", async () => {
         mockCrianca({ responsaveis: [anaComUsuario] });
 
@@ -472,6 +521,31 @@ describe("updateCriancaService", () => {
           await updateCriancaService(admin, "crianca-1", { nome: "Diego" });
 
           expect(UsuarioRepository.updateOne).not.toHaveBeenCalled();
+        });
+
+        it("nome e telefone novos vão para a conta e para as outras fichas", async () => {
+          mockCrianca({ responsaveis: [anaComUsuario] });
+
+          await updateCriancaService(admin, "crianca-1", {
+            responsaveis: [
+              { ...anaComUsuario, nome: "Ana Souza", telefone: "11988887777" },
+            ],
+          });
+
+          expect(UsuarioRepository.updateOne).toHaveBeenCalledWith(
+            { _id: "usuario-9", papel: "responsavel" },
+            { $set: { nome: "Ana Souza", telefone: "11988887777" } },
+          );
+          expect(CriancaRepository.updateMany).toHaveBeenCalledWith(
+            { "responsaveis.usuarioId": "usuario-9" },
+            {
+              $set: {
+                "responsaveis.$[responsavel].nome": "Ana Souza",
+                "responsaveis.$[responsavel].telefone": "11988887777",
+              },
+            },
+            { arrayFilters: [{ "responsavel.usuarioId": "usuario-9" }] },
+          );
         });
 
         it("ignora usuarioId forjado no payload e mantém o gravado no banco", async () => {

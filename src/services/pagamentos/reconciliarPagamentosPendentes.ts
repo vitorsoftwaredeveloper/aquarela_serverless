@@ -1,7 +1,6 @@
 import { PagamentoRepository } from "../../repositories/pagamento.repository";
+import { cobrancaPixVencida } from "./validadePix";
 import { sincronizarComProvedor } from "./sincronizarComProvedor";
-
-const MAX_TENTATIVAS_RECONCILIACAO = 2;
 
 export const reconciliarPagamentosPendentesService = async (): Promise<{
   verificados: number;
@@ -26,15 +25,18 @@ export const reconciliarPagamentosPendentesService = async (): Promise<{
         continue;
       }
 
-      const tentativas = (atualizado.tentativasReconciliacao ?? 0) + 1;
-
-      if (tentativas >= MAX_TENTATIVAS_RECONCILIACAO) {
+      if (cobrancaPixVencida(atualizado, new Date())) {
         await PagamentoRepository.deleteOne({ _id: atualizado._id });
         removidos += 1;
       } else {
         await PagamentoRepository.updateOne(
           { _id: atualizado._id },
-          { $set: { tentativasReconciliacao: tentativas } },
+          {
+            $set: {
+              tentativasReconciliacao:
+                (atualizado.tentativasReconciliacao ?? 0) + 1,
+            },
+          },
         );
       }
     } catch (error) {

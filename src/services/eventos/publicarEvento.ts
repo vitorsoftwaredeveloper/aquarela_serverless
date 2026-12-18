@@ -1,6 +1,7 @@
 import { EventoRepository } from "../../repositories/evento.repository";
 import { IUsuario } from "../../types/usuarios";
 import { enviarNotificacao } from "../notificacoes/enviarNotificacao";
+import { notificarSemFalhar } from "../notificacoes/notificarSemFalhar";
 import { destinatariosDaTurmaOuEscola } from "../shared/destinatarios";
 import { loadEventoGerenciavel } from "../shared/eventoAccess";
 import {
@@ -24,21 +25,19 @@ export const publicarEventoService = async (
     { $set: { publicado: true, publicadoEm: new Date() } },
   );
 
-  try {
-    await enviarNotificacao(await destinatariosDaTurmaOuEscola(evento.turmaId), {
-      titulo: "Aquarela Kids",
-      corpo: `Novas fotos do evento ${evento.titulo}`,
-      dados: {
-        eventoId: String(evento._id),
-        url: `/mural?evento=${evento._id}`,
-      },
-    });
-  } catch (error) {
-    console.error("falha ao notificar publicacao de evento", {
-      eventoId: String(evento._id),
-      error,
-    });
-  }
+  await notificarSemFalhar(
+    "publicacao de evento",
+    { eventoId: String(evento._id) },
+    async () =>
+      enviarNotificacao(await destinatariosDaTurmaOuEscola(evento.turmaId), {
+        titulo: "Aquarela Kids",
+        corpo: `Novas fotos do evento ${evento.titulo}`,
+        dados: {
+          eventoId: String(evento._id),
+          url: `/mural?evento=${evento._id}`,
+        },
+      }),
+  );
 
   return { ...(await buscarEventoComFotos(eventoId)), notificado: true };
 };

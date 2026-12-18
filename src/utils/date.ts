@@ -1,3 +1,5 @@
+import { httpError, STATUS_CODE } from "./errors";
+
 const OFFSET_BRASIL_MS = 3 * 60 * 60 * 1000;
 
 export const hojeMeiaNoiteBrasil = (): Date => {
@@ -42,6 +44,18 @@ export const diaMesDeData = (data: Date): string => {
 
 export const TIMEZONE_BRASIL = "America/Sao_Paulo";
 
+const dataDoFiltro = (valor: string): Date => {
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) {
+    throw httpError(
+      STATUS_CODE.BAD_REQUEST,
+      "DATA_INVALIDA",
+      `Data inválida: ${valor}.`,
+    );
+  }
+  return data;
+};
+
 export const filtroPeriodo = (
   campo: string,
   { de, ate }: { de?: string; ate?: string },
@@ -49,8 +63,8 @@ export const filtroPeriodo = (
   de || ate
     ? {
         [campo]: {
-          ...(de && { $gte: new Date(de) }),
-          ...(ate && { $lte: new Date(ate) }),
+          ...(de && { $gte: dataDoFiltro(de) }),
+          ...(ate && { $lte: dataDoFiltro(ate) }),
         },
       }
     : {};

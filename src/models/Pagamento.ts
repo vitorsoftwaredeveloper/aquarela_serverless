@@ -44,3 +44,11 @@ PagamentoSchema.index(
   { mensalidadeId: 1 },
   { unique: true, partialFilterExpression: { status: "pendente" } },
 );
+
+PagamentoSchema.index(
+  { providerPaymentId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { providerPaymentId: { $type: "string" } },
+  },
+);

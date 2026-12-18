@@ -45,4 +45,13 @@ describe("listCriancasService", () => {
 
     expect(TurmaRepository.find).not.toHaveBeenCalled();
   });
+
+  it("busca por nome com parênteses procura o texto literal", async () => {
+    (CriancaRepository.find as jest.Mock).mockResolvedValue([]);
+
+    await listCriancasService(admin, { nome: "Ana (Bia)" });
+
+    const [query] = (CriancaRepository.find as jest.Mock).mock.calls[0];
+    expect(query.nome).toEqual({ $regex: "Ana \\(Bia\\)", $options: "i" });
+  });
 });

@@ -3,6 +3,7 @@ import { IAgendaDiaria } from "../../types/agendas";
 import { IUsuario } from "../../types/usuarios";
 import { buscarAgenda, loadAgendaDoProfessor } from "./buscarAgenda";
 import { notificarAgenda } from "./notificarAgenda";
+import { notificarSemFalhar } from "../notificacoes/notificarSemFalhar";
 
 const DEBOUNCE_MS = 10 * 60 * 1000;
 
@@ -23,10 +24,12 @@ export const enviarAgendaService = async (
 
   const primeiraVez = !agenda.enviadaEm;
 
-  await notificarAgenda(
-    agenda,
-    crianca,
-    primeiraVez ? "já está disponível" : "foi atualizada",
+  await notificarSemFalhar("agenda", { agendaId: String(agendaId) }, () =>
+    notificarAgenda(
+      agenda,
+      crianca,
+      primeiraVez ? "já está disponível" : "foi atualizada",
+    ),
   );
 
   await AgendaRepository.updateOne(

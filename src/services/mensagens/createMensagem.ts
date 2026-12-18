@@ -7,6 +7,7 @@ import { IUsuario } from "../../types/usuarios";
 import { loadCriancaAcessivel } from "../shared/criancaAccess";
 import { validarAnexosVinculados } from "../anexos/validarAnexoVinculado";
 import { enviarNotificacao } from "../notificacoes/enviarNotificacao";
+import { notificarSemFalhar } from "../notificacoes/notificarSemFalhar";
 import { ComAnexosUrl, withAnexosUrl } from "../shared/arquivos";
 import { usuarioIdsVinculados } from "../shared/destinatarios";
 
@@ -45,27 +46,26 @@ export const createMensagemService = async (
     anexos: payload.anexos ?? [],
   });
 
-  try {
-    const destinatarios = await resolveDestinatarios(requester, crianca);
-    const url =
-      requester.papel === "responsavel"
-        ? `/professor/recados/${crianca._id}`
-        : `/recados/${crianca._id}`;
-    await enviarNotificacao(destinatarios, {
-      titulo: "Novo recado",
-      corpo: `Novo recado sobre ${crianca.nome}`,
-      dados: {
-        mensagemId: String(mensagem._id),
-        criancaId: String(crianca._id),
-        url,
-      },
-    });
-  } catch (error) {
-    console.error("falha ao notificar novo recado", {
-      mensagemId: String(mensagem._id),
-      error,
-    });
-  }
+  await notificarSemFalhar(
+    "novo recado",
+    { mensagemId: String(mensagem._id) },
+    async () => {
+      const destinatarios = await resolveDestinatarios(requester, crianca);
+      const url =
+        requester.papel === "responsavel"
+          ? `/professor/recados/${crianca._id}`
+          : `/recados/${crianca._id}`;
+      await enviarNotificacao(destinatarios, {
+        titulo: "Novo recado",
+        corpo: `Novo recado sobre ${crianca.nome}`,
+        dados: {
+          mensagemId: String(mensagem._id),
+          criancaId: String(crianca._id),
+          url,
+        },
+      });
+    },
+  );
 
   return withAnexosUrl(mensagem);
 };

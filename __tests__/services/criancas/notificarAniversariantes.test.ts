@@ -50,6 +50,19 @@ describe("notificarAniversariantesService", () => {
     );
   });
 
+  it("em ano não bissexto, quem nasceu em 29/02 é lembrado em 28/02", async () => {
+    jest.setSystemTime(new Date("2027-02-28T12:00:00.000Z"));
+
+    await notificarAniversariantesService();
+
+    expect(CriancaRepository.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nascimentoDiaMes: { $in: ["02-28", "02-29"] },
+      }),
+      expect.anything(),
+    );
+  });
+
   it("sem aniversariantes hoje: não notifica ninguém nem grava nada", async () => {
     const resultado = await notificarAniversariantesService();
 

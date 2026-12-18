@@ -123,4 +123,20 @@ describe("enviarAgendaService", () => {
     expect(AgendaRepository.updateOne).not.toHaveBeenCalled();
     expect(resultado).toMatchObject({ notificado: false, motivo: "DEBOUNCE" });
   });
+
+  it("falha no push não impede marcar a agenda como enviada", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    (AgendaRepository.findById as jest.Mock).mockResolvedValue({
+      _id: "agenda-1",
+      criancaId: "crianca-1",
+    });
+    (enviarNotificacao as jest.Mock).mockRejectedValue(new Error("FCM fora"));
+
+    await enviarAgendaService(requester, "agenda-1");
+
+    expect(AgendaRepository.updateOne).toHaveBeenCalledWith(
+      { _id: "agenda-1" },
+      expect.objectContaining({ $inc: { enviosCount: 1 } }),
+    );
+  });
 });

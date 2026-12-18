@@ -102,9 +102,89 @@ describe("sincronizarComProvedor", () => {
     );
   });
 
-  it("notificação sem pagamento correspondente não consulta o provedor", async () => {
-    (PagamentoRepository.findOne as jest.Mock).mockResolvedValue(null);
-    await sincronizarComProvedor("mp-x");
-    expect(buscarPagamento).not.toHaveBeenCalled();
+  describe("pagamento aprovado sem registro no banco (cobrança já removida)", () => {
+    beforeEach(() => {
+      (PagamentoRepository.findOne as jest.Mock).mockResolvedValue(null);
+      (PagamentoRepository.insertOne as jest.Mock).mockResolvedValue({
+        _id: "pag-novo",
+      });
+    });
+
+    it("grava o pagamento e baixa a mensalidade da cobrança", async () => {
+      (buscarPagamento as jest.Mock).mockResolvedValue({
+        status: "approved",
+        mensalidadeId: "mens-1",
+        valor: 890,
+      });
+      (MensalidadeRepository.findById as jest.Mock).mockResolvedValue({
+        _id: "mens-1",
+        criancaId: "crianca-1",
+        valor: 890,
+        status: "atrasado",
+      });
+
+      await sincronizarComProvedor("mp-tardio");
+
+      expect(PagamentoRepository.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mensalidadeId: "mens-1",
+          providerPaymentId: "mp-tardio",
+          status: "pago",
+          valor: 890,
+        }),
+        { session: "sessao" },
+      );
+      expect(MensalidadeRepository.updateOne).toHaveBeenCalledWith(
+        expect.objectContaining({ _id: "mens-1" }),
+        expect.objectContaining({
+          $set: { status: "pago", pagamentoId: "pag-novo" },
+        }),
+        { session: "sessao" },
+      );
+    });
+
+    it("mensalidade já paga por outro meio: registra o dinheiro sem trocar a baixa", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => undefined);
+      (buscarPagamento as jest.Mock).mockResolvedValue({
+        status: "approved",
+        mensalidadeId: "mens-1",
+        valor: 890,
+      });
+      (MensalidadeRepository.findById as jest.Mock).mockResolvedValue({
+        _id: "mens-1",
+        criancaId: "crianca-1",
+        valor: 890,
+        status: "pago",
+      });
+
+      await sincronizarComProvedor("mp-tardio");
+
+      expect(PagamentoRepository.insertOne).toHaveBeenCalled();
+      expect(MensalidadeRepository.updateOne).not.toHaveBeenCalled();
+    });
+
+    it("webhook repetido em paralelo: o índice único barra o segundo sem erro", async () => {
+      (buscarPagamento as jest.Mock).mockResolvedValue({
+        status: "approved",
+        mensalidadeId: "mens-1",
+      });
+      (MensalidadeRepository.findById as jest.Mock).mockResolvedValue({
+        _id: "mens-1",
+        criancaId: "crianca-1",
+        valor: 890,
+        status: "aberto",
+      });
+      (PagamentoRepository.insertOne as jest.Mock).mockRejectedValue({
+        code: 11000,
+      });
+
+      await expect(sincronizarComProvedor("mp-tardio")).resolves.toBeUndefined();
+    });
+
+    it("não aprovado: nada é gravado", async () => {
+      noProvedor("pending");
+      await sincronizarComProvedor("mp-x");
+      expect(PagamentoRepository.insertOne).not.toHaveBeenCalled();
+    });
   });
 });

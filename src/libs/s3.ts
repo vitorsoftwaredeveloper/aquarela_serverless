@@ -102,7 +102,7 @@ export const headObject = async (
   } catch (error: any) {
     if (
       error?.name === "NotFound" ||
-      error?.$metadata?.httpStatusCode === 404
+      [403, 404].includes(error?.$metadata?.httpStatusCode)
     ) {
       return null;
     }
