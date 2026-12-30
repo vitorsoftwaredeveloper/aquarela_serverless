@@ -10,10 +10,10 @@ const responsavelSchema = {
     cpf: { type: "string", minLength: 11, maxLength: 14 },
     parentesco: { type: "string", minLength: 2 },
     telefone: { type: "string", minLength: 8 },
-    email: { type: "string", format: "email" },
+    email: { type: "string", format: "email", nullable: true },
     podeRetirar: { type: "boolean" },
   },
-  required: ["nome", "cpf", "parentesco", "telefone", "email", "podeRetirar"],
+  required: ["nome", "cpf", "parentesco", "telefone", "podeRetirar"],
   additionalProperties: false,
 } as const;
 

@@ -14,7 +14,7 @@ jest.mock("../../../src/libs/cognito", () => ({
   cognitoUserExists: jest.fn(),
 }));
 
-const responsavel = (email: string, nome = "Ana") =>
+const responsavel = (email?: string, nome = "Ana") =>
   ({
     nome,
     cpf: "529.982.247-25",
@@ -46,6 +46,36 @@ describe("assertResponsaveisElegiveis", () => {
         responsavel("nova@exemplo.com"),
       ], []),
     ).resolves.toBeUndefined();
+  });
+
+  it("dispensa o email a partir do segundo responsável", async () => {
+    await expect(
+      assertResponsaveisElegiveis(
+        [
+          responsavel("ana@exemplo.com"),
+          responsavel(undefined, "Pedro"),
+          responsavel(undefined, "Rita"),
+        ],
+        [],
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it("exige o email do primeiro responsável", async () => {
+    await expect(
+      assertResponsaveisElegiveis([responsavel()], []),
+    ).rejects.toMatchObject({ statusCode: 400, code: "EMAIL_OBRIGATORIO" });
+  });
+
+  it("não deixa apagar o email de quem já tem conta", async () => {
+    const pedro = { ...responsavel(undefined, "Pedro"), cpf: "11144477735" };
+
+    await expect(
+      assertResponsaveisElegiveis(
+        [responsavel("ana@exemplo.com"), pedro],
+        [{ ...pedro, email: "pedro@exemplo.com", usuarioId: "u2" }],
+      ),
+    ).rejects.toMatchObject({ statusCode: 400, code: "EMAIL_OBRIGATORIO" });
   });
 
   it("recusa email de professor com 409 e aponta o email", async () => {

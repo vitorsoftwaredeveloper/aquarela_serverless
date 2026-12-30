@@ -66,6 +66,33 @@ describe("gravarComAcessos", () => {
     expect(removerConta).toHaveBeenCalledTimes(1);
   });
 
+  it("grava o responsável sem email sem criar conta", async () => {
+    (UsuarioRepository.findOne as jest.Mock).mockResolvedValue(null);
+    const biaSemEmail = { ...bia, email: undefined };
+
+    const { responsaveis, acessosCriados } = await gravarComAcessos(
+      [ana, biaSemEmail],
+      [],
+      jest.fn(),
+    );
+
+    expect(responsaveis?.[1].usuarioId).toBeUndefined();
+    expect(acessosCriados.map(({ nome }) => nome)).toEqual(["ana"]);
+    expect(createUsuarioService).toHaveBeenCalledTimes(1);
+  });
+
+  it("cria a conta quando o email é informado depois", async () => {
+    (UsuarioRepository.findOne as jest.Mock).mockResolvedValue(null);
+
+    const { responsaveis } = await gravarComAcessos(
+      [bia],
+      [{ ...bia, email: undefined }],
+      jest.fn(),
+    );
+
+    expect(responsaveis?.[0].usuarioId).toBe("id-bia");
+  });
+
   it("grava sem mexer em contas quando não há responsáveis no pedido", async () => {
     const gravar = jest.fn();
 

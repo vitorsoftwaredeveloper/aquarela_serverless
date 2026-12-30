@@ -19,7 +19,13 @@ const NOME_PAPEL: Record<Role, string> = {
   responsavel: "responsável",
 };
 
-const emailDeOutroPapelError = (responsavel: IResponsavel, papel?: Role) =>
+type ResponsavelComEmail = IResponsavel & { email: string };
+
+const temEmail = (
+  responsavel: IResponsavel,
+): responsavel is ResponsavelComEmail => !!responsavel.email;
+
+const emailDeOutroPapelError = (responsavel: ResponsavelComEmail, papel?: Role) =>
   httpError(
     STATUS_CODE.CONFLICT,
     "EMAIL_IN_USE",
@@ -40,7 +46,32 @@ export const assertCpfsResponsaveis = (responsaveis: IResponsavel[]): void => {
   }
 };
 
-const assertEmailsResponsaveisUnicos = (responsaveis: IResponsavel[]): void => {
+const assertEmailsObrigatorios = (
+  responsaveis: IResponsavel[],
+  cadastrados: IResponsavel[],
+): void => {
+  const comConta = new Set(
+    cadastrados
+      .filter(({ usuarioId }) => usuarioId)
+      .map(({ cpf }) => onlyDigits(cpf)),
+  );
+  const semEmail = responsaveis.find(
+    (responsavel, indice) =>
+      !temEmail(responsavel) &&
+      (indice === 0 || comConta.has(onlyDigits(responsavel.cpf))),
+  );
+  if (semEmail) {
+    throw httpError(
+      STATUS_CODE.BAD_REQUEST,
+      "EMAIL_OBRIGATORIO",
+      `Informe o e-mail do responsável "${semEmail.nome}".`,
+    );
+  }
+};
+
+const assertEmailsResponsaveisUnicos = (
+  responsaveis: ResponsavelComEmail[],
+): void => {
   const vistos = new Set<string>();
   for (const responsavel of responsaveis) {
     const email = normalizarEmail(responsavel.email);
@@ -58,17 +89,21 @@ const assertEmailsResponsaveisUnicos = (responsaveis: IResponsavel[]): void => {
 
 const usuarioIdPorCpf = (cadastrados: IResponsavel[]) =>
   new Map(
-    cadastrados.map(({ cpf, usuarioId }) => [onlyDigits(cpf), usuarioId]),
+    cadastrados
+      .filter(({ usuarioId, email }) => usuarioId || email)
+      .map(({ cpf, usuarioId }) => [onlyDigits(cpf), usuarioId]),
   );
 
 export const assertResponsaveisElegiveis = async (
   responsaveis: IResponsavel[],
   cadastrados: IResponsavel[],
 ): Promise<void> => {
-  assertEmailsResponsaveisUnicos(responsaveis);
+  assertEmailsObrigatorios(responsaveis, cadastrados);
+  const comEmail = responsaveis.filter(temEmail);
+  assertEmailsResponsaveisUnicos(comEmail);
 
   const jaCadastrados = usuarioIdPorCpf(cadastrados);
-  for (const responsavel of responsaveis) {
+  for (const responsavel of comEmail) {
     if (jaCadastrados.has(onlyDigits(responsavel.cpf))) continue;
 
     const { status, papel } = await verificarEmailService(
@@ -82,7 +117,7 @@ export const assertResponsaveisElegiveis = async (
 };
 
 export const ensureResponsavelUsuario = async (
-  responsavel: IResponsavel,
+  responsavel: ResponsavelComEmail,
 ): Promise<{ usuarioId: string; acessoCriado?: IAcessoResponsavelCriado }> => {
   const email = normalizarEmail(responsavel.email);
 
@@ -141,6 +176,9 @@ export const gravarComAcessos = async (
     const cpf = onlyDigits(responsavel.cpf);
     if (jaCadastrados.has(cpf)) {
       return { ...responsavel, usuarioId: jaCadastrados.get(cpf) };
+    }
+    if (!temEmail(responsavel)) {
+      return { ...responsavel, usuarioId: undefined };
     }
 
     const { usuarioId, acessoCriado } =

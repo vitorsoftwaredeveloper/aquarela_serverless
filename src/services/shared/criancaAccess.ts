@@ -112,6 +112,13 @@ const responsavelExclusivoAdmin = () =>
     "Apenas a administração pode adicionar um novo responsável.",
   );
 
+const acessoExclusivoAdmin = () =>
+  httpError(
+    STATUS_CODE.FORBIDDEN,
+    "RESPONSAVEL_EXCLUSIVO_ADMIN",
+    "Apenas a administração pode informar o e-mail de acesso de um responsável.",
+  );
+
 export const assertMutacaoResponsaveis = (
   requester: IUsuario,
   crianca: Pick<ICrianca, "responsaveis">,
@@ -132,6 +139,10 @@ export const assertMutacaoResponsaveis = (
 
     if (!existente || casados.has(existente)) {
       throw responsavelExclusivoAdmin();
+    }
+
+    if (!existente.email && novo.email) {
+      throw acessoExclusivoAdmin();
     }
 
     casados.add(existente);

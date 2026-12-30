@@ -199,6 +199,24 @@ describe("updateCriancaService", () => {
         expect(CriancaRepository.updateOne).not.toHaveBeenCalled();
       });
 
+      it("informar o email de quem não tinha é barrado", async () => {
+        mockCrianca({
+          responsaveis: [
+            anaComUsuario,
+            { ...avoSemUsuario, email: undefined },
+          ],
+        });
+
+        await expect(
+          updateCriancaService(responsavel, "crianca-1", {
+            responsaveis: [anaComUsuario, avoSemUsuario],
+          }),
+        ).rejects.toMatchObject({
+          statusCode: 403,
+          code: "RESPONSAVEL_EXCLUSIVO_ADMIN",
+        });
+      });
+
       it("alterar podeRetirar de false para true é barrado", async () => {
         mockCrianca({ responsaveis: [anaComUsuario] });
 

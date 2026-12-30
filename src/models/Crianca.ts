@@ -7,7 +7,7 @@ const ResponsavelSchema = new Schema(
     cpf: { type: String, required: true, trim: true },
     parentesco: { type: String, required: true, trim: true },
     telefone: { type: String, required: true, trim: true },
-    email: { type: String, required: true, trim: true, lowercase: true },
+    email: { type: String, trim: true, lowercase: true },
     podeRetirar: { type: Boolean, default: true },
   },
   { _id: false },
